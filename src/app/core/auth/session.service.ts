@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { API_URL } from '../config';
+import { API_URL, GOOGLE_CLIENT_ID_FALLBACK } from '../config';
 
 export type Role = 'STUDENT' | 'TEACHER' | 'ADMIN' | 'SUPERADMIN';
 
@@ -60,19 +60,32 @@ export class SessionService {
     return u?.name || u?.username || u?.email || '';
   });
 
+  /** true si no se pudo hablar con el servidor al cargar (red, DNS, bloqueo del navegador). */
+  readonly serverUnreachable = signal(false);
+
   async load(): Promise<void> {
     try {
-      const s = await firstValueFrom(this.http.get<SessionResponse>(`${API_URL}/auth/session`));
+      // Hasta 3 intentos: una falla pasajera de red no debe dejar la pantalla de ingreso sin Google.
+      let s: SessionResponse | null = null;
+      for (let i = 0; i < 3 && !s; i++) {
+        try { s = await firstValueFrom(this.http.get<SessionResponse>(`${API_URL}/auth/session`)); }
+        catch (e) { if (i === 2) throw e; await new Promise((r) => setTimeout(r, 800 * (i + 1))); }
+      }
+      if (!s) throw new Error('sin respuesta');
+      this.serverUnreachable.set(false);
       this.user.set(s.user);
       this.maintenance.set(s.maintenance);
       this.emailDomain.set(s.emailDomain);
-      this.googleClientId.set(s.googleClientId ?? null);
+      this.googleClientId.set(s.googleClientId || GOOGLE_CLIENT_ID_FALLBACK);
       this.passwordRegistration.set(s.passwordRegistration !== false);
       this.passwordLogin.set(s.passwordLogin === true);
       this.studentEmailSuffix.set(s.studentEmailSuffix || '.est');
       this.csrfToken.set(s.csrfToken ?? null);
     } catch {
       this.user.set(null);
+      this.serverUnreachable.set(true);
+      // El botón de Google sigue visible con el ID de respaldo.
+      if (!this.googleClientId()) this.googleClientId.set(GOOGLE_CLIENT_ID_FALLBACK);
     } finally {
       this.loaded.set(true);
     }

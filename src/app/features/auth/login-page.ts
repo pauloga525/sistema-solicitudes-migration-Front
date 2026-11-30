@@ -24,6 +24,11 @@ import { GoogleButton } from './google-button';
         <p class="alert alert-success notice" role="status"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>Contraseña actualizada. Ingresa con la nueva.</p>
       }
 
+      @if (session.serverUnreachable()) {
+        <p class="alert alert-warning notice" role="alert"><span class="material-symbols-outlined" aria-hidden="true">wifi_off</span>
+          <span>No pudimos conectar con el servidor. Revisa tu conexión y
+            <button type="button" class="linkbtn" (click)="retry()">vuelve a intentar</button>. Si usas Brave u otro bloqueador, desactívalo para este sitio.</span></p>
+      }
       @if (session.googleClientId()) {
         <div class="sso">
           <app-google-button (credential)="google($event)" />
@@ -89,6 +94,7 @@ import { GoogleButton } from './google-button';
     </app-auth-frame>
   `,
   styles: `
+    .linkbtn { border: 0; background: none; padding: 0; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
     .who { margin: 24px 0 0; padding-left: 18px; display: grid; gap: 8px; font: var(--body-md); color: var(--on-surface-variant); }
     .who strong { color: var(--on-surface); font-weight: 600; }
     .mail { white-space: nowrap; font-weight: 600; color: var(--on-surface); }
@@ -167,4 +173,6 @@ export class LoginPage {
     if (u?.role === 'STUDENT' && !u.profileCompleted && !u.forcePasswordChange) to = '/estudiante/perfil';
     await this.router.navigateByUrl(to, { replaceUrl: true });
   }
+
+  async retry() { await this.session.load(); }
 }
