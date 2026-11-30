@@ -25,7 +25,8 @@ export function validateFullName(value: string): boolean {
 export function validateEcuadorianDni(dni: string): boolean {
   if (!/^\d{10}$/.test(dni)) return false;
   const province = parseInt(dni.substring(0, 2), 10);
-  if (province < 1 || province > 24) return false;
+  // 01–24: provincias; 30: ecuatorianos registrados en el exterior (Registro Civil).
+  if (!((province >= 1 && province <= 24) || province === 30)) return false;
   if (parseInt(dni[2], 10) >= 6) return false;
   const coefficients = [2, 1, 2, 1, 2, 1, 2, 1, 2];
   let sum = 0;
