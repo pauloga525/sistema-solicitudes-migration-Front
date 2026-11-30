@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { SessionService } from '../../core/auth/session.service';
@@ -7,7 +7,7 @@ import { apiMessage } from '../../core/utils/errors';
 import { DocType, normalizePassport, onlyLetters, toTitleCase, validateEcuadorianDni, validateIdentity } from '../../core/utils/validators';
 import { ConfirmService } from '../../shared/ui/confirm.service';
 import { ToastService } from '../../shared/ui/toast.service';
-import { Locks, MeApi, Rep } from './me-api.service';
+import { Locks, MeApi, Rep, RosterData } from './me-api.service';
 
 type Tab = 'estudiante' | 'representante';
 const PHONE = /^0\d{8,9}$/;
@@ -30,6 +30,73 @@ function split(full: string | null | undefined): { first: string; last: string }
     <div class="page-head"><div><h1>Mis datos</h1>
       <p class="lede">Los usamos para llenar tus solicitudes y el comprobante oficial. Se guardan cifrados y solo el personal autorizado puede verlos.</p></div></div>
 
+    @if (!loading() && !hasProfile() && roster(); as ro) {
+      <section class="section confirm" aria-labelledby="h-conf">
+        <header><h2 id="h-conf">Confirma tus datos</h2><span class="end muted">{{ email() }}</span></header>
+        <div class="body stack">
+          <p class="lead">La institución ya registró tus datos y los de tus representantes. Revísalos con cuidado y elige tu curso.</p>
+          <div class="two">
+            <div class="card"><h3>Estudiante</h3>
+              <dl class="kv"><dt>Nombres</dt><dd>{{ ro.student.names }}</dd>
+                <dt>{{ ro.student.docType === 'pasaporte' ? 'Pasaporte' : 'Cédula' }}</dt><dd class="tnum">{{ ro.student.cedula }}</dd></dl></div>
+            @for (x of ro.representatives; track $index) {
+              <div class="card"><h3>{{ x.relationship }}@if (x.isPrimary) { <span class="tag gold">Representante principal</span> }</h3>
+                <dl class="kv"><dt>Nombres</dt><dd>{{ x.names }}</dd>
+                  <dt>{{ x.docType === 'pasaporte' ? 'Pasaporte' : 'Cédula' }}</dt><dd class="tnum">{{ x.cedula }}</dd>
+                  <dt>Celular</dt><dd class="tnum">{{ x.phone || '—' }}</dd><dt>Correo</dt><dd>{{ x.email || '—' }}</dd></dl></div>
+            } @empty { <p class="alert alert-warning">No hay representantes registrados en la base. Comunícate con secretaría antes de continuar.</p> }
+          </div>
+          <div class="pick">
+            <label class="field"><span class="field-label">Curso</span>
+              <select class="select" name="ccourse" [ngModel]="p.course" (ngModelChange)="setCourse($event)" required>
+                <option value="" disabled>Elige tu curso</option>
+                @for (c of courses; track c) { <option [value]="c">{{ courseLabels[c] }}</option> }
+              </select></label>
+            @if (bach()) {
+              <label class="field"><span class="field-label">Especialidad</span>
+                <select class="select" name="cspec" [ngModel]="p.specialty" (ngModelChange)="setSpecialty($event)" required>
+                  <option value="" disabled>Elige tu especialidad</option>
+                  @for (sp of specialties; track sp) { <option [value]="sp">{{ sp }}</option> }
+                </select></label>
+            }
+            <label class="field"><span class="field-label">{{ bach() ? 'Curso de la especialidad' : 'Paralelo' }}</span>
+              <select class="select" name="cpar" [(ngModel)]="p.paralelo" required [disabled]="!paralelos().length">
+                <option value="" disabled>{{ !p.course ? 'Primero elige el curso' : bach() && !p.specialty ? 'Primero elige la especialidad' : 'Elige' }}</option>
+                @for (x of paralelos(); track x) { <option [value]="x">{{ x }}</option> }
+              </select></label>
+          </div>
+          <div class="warn-big" role="note"><span class="material-symbols-outlined" aria-hidden="true">warning</span>
+            <div><strong>Revisa bien antes de confirmar.</strong> Estos datos aparecerán en tus solicitudes y en el comprobante oficial,
+              y después no podrás cambiarlos. Si algo está mal, <b>no confirmes</b> y acércate a secretaría.</div></div>
+          @if (cErr()) { <p class="alert alert-error" role="alert">{{ cErr() }}</p> }
+          <div class="form-actions spread">
+            <button type="button" class="btn btn-text" (click)="wrongData()">Mis datos no son correctos</button>
+            <button type="button" class="btn btn-primary btn-lg" [disabled]="busy()" (click)="confirmRoster()">
+              <span class="material-symbols-outlined" aria-hidden="true">verified</span>Mis datos son correctos</button>
+          </div>
+        </div>
+      </section>
+
+      <dialog #confirmDlg class="dialog sure" aria-labelledby="sure-title" (close)="sureOpen.set(false)">
+        @if (sureOpen()) {
+          <div class="sure-icon"><span class="material-symbols-outlined" aria-hidden="true">priority_high</span></div>
+          <h2 id="sure-title">¿Estás seguro de que tus datos son correctos?</h2>
+          <p>{{ ro.student.names }} · {{ courseLabels[p.course] }} {{ p.paralelo }}@if (p.specialty) { · {{ p.specialty }} }</p>
+          <p class="muted">Al confirmar, tus datos y los de tus representantes quedan registrados y <b>no podrás cambiarlos</b>.</p>
+          <div class="dialog-actions">
+            <button type="button" class="btn btn-text" (click)="closeSure()">Volver a revisar</button>
+            <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="doConfirm()">{{ busy() ? 'Guardando…' : 'Sí, mis datos son correctos' }}</button>
+          </div>
+        }
+      </dialog>
+    } @else if (!loading() && !hasProfile() && !manualAllowed()) {
+      <section class="section"><div class="body missing">
+        <span class="material-symbols-outlined" aria-hidden="true">person_search</span>
+        <h2>No encontramos tus datos</h2>
+        <p>Tu correo ({{ email() }}) no está en la base de estudiantes de la institución. Acércate a secretaría para que registren tus datos;
+          luego vuelve a ingresar.</p>
+      </div></section>
+    } @else {
     <div class="tabs steps" role="tablist" aria-label="Pasos del registro">
       <button type="button" role="tab" id="tab-est" aria-controls="panel-est" [attr.aria-selected]="tab() === 'estudiante'" (click)="tab.set('estudiante')">
         <span class="num" [class.done]="hasProfile()" aria-hidden="true">{{ hasProfile() ? '✓' : '1' }}</span>Datos del estudiante
@@ -179,8 +246,27 @@ function split(full: string | null | undefined): { first: string; last: string }
         <span>Todo listo. Ya puedes enviar solicitudes.</span>
         <span class="alert-actions"><button type="button" class="btn btn-gold btn-sm" (click)="go()">Nueva solicitud</button></span></div>
     }
+    }
   `,
   styles: `
+    .confirm .lead { margin: 0; font: var(--body-lg, var(--body-md)); }
+    .confirm .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+    .confirm .card { border: 1px solid var(--outline-variant); border-radius: 12px; padding: 14px; background: var(--surface-container-lowest); }
+    .confirm .card h3 { font: var(--title-md); margin: 0 0 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .confirm .pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+    .warn-big { display: flex; gap: 12px; align-items: flex-start; padding: 16px 18px; border-radius: 12px; background: #fff3cd; border: 2px solid #e0a100; color: #4a3500; font: var(--body-md); }
+    .warn-big .material-symbols-outlined { font-size: 28px; color: #b07d00; }
+    .spread { justify-content: space-between; }
+    .btn-lg { padding: 12px 22px; font-size: 1rem; }
+    .stack { display: grid; gap: 16px; }
+    .sure { width: min(520px, calc(100vw - 32px)); text-align: center; padding: 28px 24px; }
+    .sure h2 { font: var(--headline-sm, var(--title-lg)); margin: 10px 0 8px; }
+    .sure .sure-icon { width: 64px; height: 64px; border-radius: 50%; margin: 0 auto; display: grid; place-items: center; background: #fff3cd; color: #b07d00; }
+    .sure .sure-icon .material-symbols-outlined { font-size: 40px; }
+    .sure .dialog-actions { justify-content: center; margin-top: 16px; }
+    .missing { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 40px 16px; }
+    .missing .material-symbols-outlined { font-size: 44px; color: var(--outline); }
+    .missing h2 { margin: 0; }
     .doctype { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
     .doctype legend { width: 100%; margin-bottom: 4px; }
     .doctype label { display: inline-flex; gap: 6px; align-items: center; font: var(--body-md); cursor: pointer; }
@@ -235,7 +321,40 @@ export class ProfilePage {
   readonly idOk = validateIdentity;
   docLabel(t?: string | null) { return t === 'pasaporte' ? 'Pasaporte' : 'Número de cédula'; }
 
+  readonly roster = signal<RosterData | null>(null);
+  readonly manualAllowed = signal(true);
+  readonly cErr = signal<string | null>(null);
+  readonly sureOpen = signal(false);
+  private readonly sureDlg = viewChild<ElementRef<HTMLDialogElement>>('confirmDlg');
+
   constructor() { void this.load(); }
+
+  confirmRoster() {
+    this.cErr.set(null);
+    if (!this.p.course) { this.cErr.set('Elige tu curso.'); return; }
+    if (this.bach() && !this.p.specialty) { this.cErr.set('Elige tu especialidad.'); return; }
+    if (!this.p.paralelo) { this.cErr.set(this.bach() ? 'Elige el curso de tu especialidad.' : 'Elige tu paralelo.'); return; }
+    this.sureOpen.set(true);
+    queueMicrotask(() => this.sureDlg()?.nativeElement.showModal());
+  }
+  closeSure() { this.sureDlg()?.nativeElement.close(); }
+  async doConfirm() {
+    this.busy.set(true);
+    try {
+      await this.api.confirmProfile({ course: this.p.course, paralelo: this.p.paralelo, specialty: this.bach() ? this.p.specialty : null });
+      this.closeSure();
+      this.toast.ok('Datos confirmados. Ya puedes enviar tus solicitudes.');
+      this.roster.set(null);
+      this.loading.set(true);
+      await this.load();
+      if (this.hasPrimary()) void this.router.navigate(['/estudiante']);
+    } catch (e) { this.closeSure(); this.cErr.set(apiMessage(e, 'No se pudieron confirmar tus datos.')); }
+    finally { this.busy.set(false); }
+  }
+  wrongData() {
+    void this.confirm.ask({ title: 'Mis datos no son correctos', confirmLabel: 'Entendido', tone: 'primary',
+      risk: 'No confirmes tus datos. Acércate a secretaría con tu documento para que los corrijan en la base de la institución y vuelve a ingresar después.' });
+  }
 
   digits(v: string) { return (v ?? '').replace(/\D/g, '').slice(0, 10); }
 
@@ -264,6 +383,8 @@ export class ProfilePage {
     try {
       const x = await this.api.profile();
       this.email.set(x.email);
+      this.roster.set(x.roster ?? null);
+      this.manualAllowed.set(x.manualAllowed !== false);
       this.reps.set(x.representatives);
       this.locks.set(x.locks);
       if (x.profile) {

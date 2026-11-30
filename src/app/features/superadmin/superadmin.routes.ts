@@ -18,6 +18,7 @@ export const SUPERADMIN_ROUTES: Routes = [
       { path: 'accesos', title: t('Solicitudes de acceso'), loadComponent: () => import('./pages/access-page').then((m) => m.AccessPage) },
       { path: 'usuarios', title: t('Administradores'), loadComponent: () => import('./pages/users-page').then((m) => m.UsersPage) },
       { path: 'estudiantes', title: t('Estudiantes'), loadComponent: () => import('./pages/students-page').then((m) => m.StudentsPage) },
+      { path: 'base-estudiantes', title: t('Base de estudiantes'), loadComponent: () => import('./pages/roster-page').then((m) => m.RosterPage) },
       { path: 'estudiantes/:id', title: t('Ficha del estudiante'), loadComponent: () => import('./pages/student-detail-page').then((m) => m.StudentDetailPage) },
       { path: 'representantes', title: t('Representantes'), loadComponent: () => import('./pages/reps-page').then((m) => m.RepsPage) },
       { path: 'representantes/:id', title: t('Ficha del representante'), loadComponent: () => import('./pages/rep-detail-page').then((m) => m.RepDetailPage) },

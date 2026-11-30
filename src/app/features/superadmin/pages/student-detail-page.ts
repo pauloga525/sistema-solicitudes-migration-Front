@@ -128,6 +128,13 @@ const RELS = ['Madre', 'Padre', 'Abuelo/a', 'Tío/a', 'Hermano/a', 'Tutor legal'
         <header><span class="material-symbols-outlined hicon" aria-hidden="true">manage_accounts</span><h2 id="h-acct">Cuenta</h2></header>
         <div class="body stack">
           <p class="muted small">Desactivar solo impide el ingreso. Eliminar borra la cuenta, sus datos de estudiante y los representantes que no estén vinculados a otro estudiante; sus solicitudes y la auditoría se conservan.</p>
+          @if (!x.profile && !x.user.inRoster) {
+            <div class="test">
+              <div><strong>No está en la base de estudiantes</strong>@if (x.user.allowManualProfile) { <span class="tag ok">Registro manual habilitado</span> }
+                <p class="muted small">Si es un estudiante nuevo que no figura en el Excel de secretaría, permítele llenar sus datos a mano.</p></div>
+              <button type="button" class="btn btn-outline btn-sm" (click)="toggleManual(x)" [disabled]="busy()">{{ x.user.allowManualProfile ? 'Quitar permiso' : 'Permitir registro manual' }}</button>
+            </div>
+          }
           <div class="test">
             <div><strong>Cuenta de prueba</strong>@if (x.user.testAccount) { <span class="tag warn">Activada</span> }
               <p class="muted small">Puede pedir la "Materia de prueba (sistema)" para probar el flujo con un docente de prueba. Sus solicitudes quedan marcadas como prueba. Úsala solo con cuentas de prueba, nunca con estudiantes reales.</p></div>
@@ -241,6 +248,12 @@ export class StudentDetailPage {
     if (reason === null) return;
     this.busy.set(true);
     try { await this.api.deactivate(this.id(), reason); this.toast.ok('Cuenta desactivada'); await this.load(); }
+    catch (e) { this.toast.error(apiMessage(e)); } finally { this.busy.set(false); }
+  }
+
+  async toggleManual(x: any) {
+    this.busy.set(true);
+    try { await this.api.setManualProfile(this.id(), !x.user.allowManualProfile); this.toast.ok('Actualizado'); await this.load(); }
     catch (e) { this.toast.error(apiMessage(e)); } finally { this.busy.set(false); }
   }
 

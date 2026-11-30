@@ -20,6 +20,7 @@ export interface MailStatus {
     fromName: string; replyTo: string | null; mode: 'SSL' | 'STARTTLS' };
   counts: Record<string, number>;
 }
+export type RosterSummary = Record<string, number>;
 export interface AccessRequest {
   id: string; email: string; name: string | null; status: 'pending' | 'granted' | 'dismissed'; attempts: number;
   firstSeenAt: string; lastSeenAt: string; grantedRole: string | null; resolvedAt: string | null;
@@ -139,6 +140,13 @@ export class SaApi {
   reopenError(id: string) { return this.post<Dict>(`/errors/${id}/reopen`); }
 
   settings() { return this.get<Dict>('/settings'); }
+  rosterStatus() { return this.get<{ activos: number; confirmados: number; lastImport: { at: string } | null }>('/roster'); }
+  rosterImport(file: File, dryRun: boolean) {
+    const fd = new FormData();
+    fd.append('archivo', file);
+    return this.post<{ summary: RosterSummary; result?: Record<string, number> }>(`/roster/import${dryRun ? '?dryRun=true' : ''}`, fd);
+  }
+  setManualProfile(studentId: string, enabled: boolean) { return this.post<{ allowManualProfile: boolean }>(`/students/${studentId}/manual-profile`, { enabled }); }
   mailStatus() { return this.get<MailStatus>('/mail/status'); }
   mailTest(to: string) { return this.post<{ ok: boolean; error?: string; hint?: string }>('/mail/test', { to }); }
   mailRetry() { return this.post<{ retried: number }>('/mail/retry-failed', {}); }

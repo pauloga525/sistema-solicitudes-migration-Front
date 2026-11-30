@@ -9,6 +9,7 @@ const GROUPS: NavGroup[] = [
     { to: '/superadmin/docentes', label: 'Docentes', icon: 'co_present' },
     { to: '/superadmin/accesos', label: 'Solicitudes de acceso', icon: 'person_add' },
     { to: '/superadmin/estudiantes', label: 'Estudiantes', icon: 'school' },
+    { to: '/superadmin/base-estudiantes', label: 'Base de estudiantes', icon: 'upload_file' },
     { to: '/superadmin/representantes', label: 'Representantes', icon: 'family_restroom' },
     { to: '/superadmin/usuarios', label: 'Administradores', icon: 'manage_accounts' },
     { to: '/superadmin/inconsistencias', label: 'Inconsistencias', icon: 'rule' },
