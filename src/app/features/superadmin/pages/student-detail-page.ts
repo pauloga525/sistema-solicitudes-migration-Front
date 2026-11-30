@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { COURSE_LABELS_LONG } from '../../../core/catalogs';
 import { apiMessage } from '../../../core/utils/errors';
-import { validateEcuadorianDni } from '../../../core/utils/validators';
+import { normalizePassport, validateEcuadorianDni, validatePassport } from '../../../core/utils/validators';
 import { ConfirmService } from '../../../shared/ui/confirm.service';
 import { STATUS_LABELS, fmtDate, fmtDateTime } from '../../../shared/ui/format';
 import { EmptyState, SkeletonRows, StatusKey } from '../../../shared/ui/states';
@@ -37,7 +37,7 @@ const RELS = ['Madre', 'Padre', 'Abuelo/a', 'Tío/a', 'Hermano/a', 'Tutor legal'
             <div class="body">
               @if (x.profile; as p) {
                 <dl class="kv">
-                  <dt>Nombres</dt><dd>{{ p.names }}</dd><dt>Cédula</dt><dd>{{ p.cedula }}</dd>
+                  <dt>Nombres</dt><dd>{{ p.names }}</dd><dt>{{ p.docType === 'pasaporte' ? 'Pasaporte' : 'Cédula' }}</dt><dd>{{ p.cedula }}</dd>
                   <dt>Curso</dt><dd>{{ course(p.course) }} {{ p.paralelo }}@if (p.specialty) { · {{ p.specialty }} }</dd>
                   
                   
@@ -110,7 +110,7 @@ const RELS = ['Madre', 'Padre', 'Abuelo/a', 'Tío/a', 'Hermano/a', 'Tutor legal'
               <summary>Vincular representante</summary>
               <form class="form-grid one" (submit)="$event.preventDefault(); addLink()">
                 <label class="field"><span class="field-label">Nombres y apellidos</span><input class="input" name="n" [(ngModel)]="nl.names" /></label>
-                <label class="field"><span class="field-label">Cédula</span><input class="input" name="c" [(ngModel)]="nl.cedula" maxlength="10" inputmode="numeric" /></label>
+                <label class="field"><span class="field-label">Cédula o pasaporte</span><input class="input" name="c" [(ngModel)]="nl.cedula" maxlength="20" /></label>
                 <label class="field"><span class="field-label">Teléfono</span><input class="input" name="t" [(ngModel)]="nl.phone" maxlength="10" inputmode="tel" placeholder="09xxxxxxxx" /></label>
                 <label class="field"><span class="field-label">Parentesco</span>
                   <select class="select" name="r" [(ngModel)]="nl.relationship">@for (r of rels; track r) { <option>{{ r }}</option> }</select></label>
@@ -227,8 +227,11 @@ export class StudentDetailPage {
   }
 
   async addLink() {
-    if (!validateEcuadorianDni(this.nl.cedula)) { this.toast.error('La cédula del representante no es válida.'); return; }
-    await this.run(() => this.api.link({ studentUserId: this.id(), ...this.nl, names: this.nl.names.trim() }), 'Representante vinculado');
+    // Cédula ecuatoriana o, si no lo es, pasaporte (5 a 20 letras y números).
+    const ced = validateEcuadorianDni(this.nl.cedula.trim());
+    if (!ced && !validatePassport(this.nl.cedula)) { this.toast.error('Escribe una cédula válida o un pasaporte (5 a 20 letras y números).'); return; }
+    const doc = ced ? { cedula: this.nl.cedula.trim(), docType: 'cedula' } : { cedula: normalizePassport(this.nl.cedula), docType: 'pasaporte' };
+    await this.run(() => this.api.link({ studentUserId: this.id(), ...this.nl, ...doc, names: this.nl.names.trim() }), 'Representante vinculado');
     this.nl = { names: '', cedula: '', phone: '', relationship: 'Madre', isPrimary: false };
   }
 

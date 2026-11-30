@@ -47,3 +47,25 @@ export const ecuadorianDniValidator: ValidatorFn = (c: AbstractControl): Validat
 
 export const nonEmptyArrayValidator: ValidatorFn = (c: AbstractControl): ValidationErrors | null =>
   Array.isArray(c.value) && c.value.length > 0 ? null : { required: true };
+
+/** Tipo de documento de estudiantes y representantes. */
+export type DocType = 'cedula' | 'pasaporte';
+export const DOC_LABELS: Record<DocType, string> = { cedula: 'Cédula', pasaporte: 'Pasaporte' };
+
+/** Pasaporte: mayúsculas, sin espacios ni guiones. */
+export function normalizePassport(v: string): string { return (v ?? '').replace(/[\s-]/g, '').toUpperCase(); }
+
+/** 5 a 20 letras y números; exactamente 10 dígitos se trata como cédula (igual que el servidor). */
+export function validatePassport(v: string): boolean {
+  const n = normalizePassport(v);
+  return /^[A-Z0-9]{5,20}$/.test(n) && !/^\d{10}$/.test(n);
+}
+
+export function validateIdentity(v: string, type: DocType): boolean {
+  return type === 'pasaporte' ? validatePassport(v) : validateEcuadorianDni(v);
+}
+
+/** Cédula válida o pasaporte (datos que vienen del perfil del estudiante). */
+export function validateAnyIdentity(v: string): boolean { return validateEcuadorianDni(v) || validatePassport(v); }
+export const anyIdentityValidator: ValidatorFn = (c: AbstractControl): ValidationErrors | null =>
+  validateAnyIdentity(String(c.value ?? '')) ? null : { dni: true };

@@ -3,8 +3,8 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_URL } from '../../core/config';
 
-export interface Profile { names: string; firstNames: string | null; lastNames: string | null; cedula: string; course: string; paralelo: string; specialty: string | null; padronMatch: boolean; completed: boolean; }
-export interface Rep { id: string; linkId: string; names: string; firstNames: string | null; lastNames: string | null; cedula: string; phone: string; email: string | null; relationship: string; isPrimary: boolean; }
+export interface Profile { names: string; firstNames: string | null; lastNames: string | null; cedula: string; docType?: 'cedula' | 'pasaporte'; course: string; paralelo: string; specialty: string | null; padronMatch: boolean; completed: boolean; }
+export interface Rep { id: string; linkId: string; names: string; firstNames: string | null; lastNames: string | null; cedula: string; docType?: 'cedula' | 'pasaporte'; phone: string; email: string | null; relationship: string; isPrimary: boolean; }
 export interface Locks { student: boolean; representative: boolean; }
 export interface Evaluation { subject: string; track: 'por_atender' | 'programada' | 'evaluado' | 'no_asistio'; scheduledAt: string | null; teacher: string | null;
   note?: string | null; missedCount?: number; }

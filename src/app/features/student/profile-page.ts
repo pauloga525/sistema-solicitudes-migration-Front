@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import { SessionService } from '../../core/auth/session.service';
 import { COURSE_CODES, COURSE_LABELS_LONG, SPECIALTY_NAMES, isBach, paralelosFor } from '../../core/catalogs';
 import { apiMessage } from '../../core/utils/errors';
-import { onlyLetters, toTitleCase, validateEcuadorianDni } from '../../core/utils/validators';
+import { DocType, normalizePassport, onlyLetters, toTitleCase, validateEcuadorianDni, validateIdentity } from '../../core/utils/validators';
 import { ConfirmService } from '../../shared/ui/confirm.service';
 import { ToastService } from '../../shared/ui/toast.service';
 import { Locks, MeApi, Rep } from './me-api.service';
@@ -49,7 +49,7 @@ function split(full: string | null | undefined): { first: string; last: string }
           <div class="body ro">
             <dl class="kv">
               <dt>Nombres</dt><dd>{{ p.firstNames }}</dd><dt>Apellidos</dt><dd>{{ p.lastNames }}</dd>
-              <dt>Número de cédula</dt><dd class="tnum">{{ p.cedula }}</dd><dt>Curso</dt><dd>{{ courseLabels[p.course] }}</dd>
+              <dt>{{ docLabel(p.docType) }}</dt><dd class="tnum">{{ p.cedula }}</dd><dt>Curso</dt><dd>{{ courseLabels[p.course] }}</dd>
               @if (p.specialty) { <dt>Especialidad</dt><dd>{{ p.specialty }}</dd> }
               <dt>{{ p.specialty ? 'Curso de la especialidad' : 'Paralelo' }}</dt><dd>{{ p.paralelo }}</dd>
             </dl>
@@ -70,10 +70,20 @@ function split(full: string | null | undefined): { first: string; last: string }
             <input class="input" name="ln" [ngModel]="p.lastNames" (ngModelChange)="p.lastNames = onlyLetters($event)" (blur)="p.lastNames = title(p.lastNames)"
                    autocomplete="family-name" maxlength="60" required placeholder="Ej.: Pérez López" aria-describedby="ln-hint" />
             <span class="field-hint" id="ln-hint">Escribe tus dos apellidos.</span></label>
-          <label class="field"><span class="field-label">Número de cédula</span>
-            <input class="input tnum" name="ced" [ngModel]="p.cedula" (ngModelChange)="p.cedula = digits($event)" inputmode="numeric" maxlength="10" required
-                   [disabled]="locked()" [class.invalid]="p.cedula.length === 10 && !ced(p.cedula)" />
-            @if (p.cedula.length === 10 && !ced(p.cedula)) { <span class="field-error">Revisa la cédula: no es válida.</span> }
+          <fieldset class="field doctype" [disabled]="locked()"><legend class="field-label">Documento de identidad</legend>
+            <label><input type="radio" name="pdt" value="cedula" [ngModel]="p.docType" (ngModelChange)="p.docType = $event; p.cedula = ''" /> Cédula</label>
+            <label><input type="radio" name="pdt" value="pasaporte" [ngModel]="p.docType" (ngModelChange)="p.docType = $event; p.cedula = ''" /> Pasaporte (extranjeros)</label>
+          </fieldset>
+          <label class="field"><span class="field-label">{{ p.docType === 'pasaporte' ? 'Número de pasaporte' : 'Número de cédula' }}</span>
+            @if (p.docType === 'pasaporte') {
+              <input class="input tnum" name="ced" [ngModel]="p.cedula" (ngModelChange)="p.cedula = passport($event)" maxlength="20" required autocapitalize="characters"
+                     [disabled]="locked()" [class.invalid]="p.cedula.length >= 5 && !idOk(p.cedula, 'pasaporte')" />
+              <span class="field-hint">Letras y números, tal como aparece en el pasaporte.</span>
+            } @else {
+              <input class="input tnum" name="ced" [ngModel]="p.cedula" (ngModelChange)="p.cedula = digits($event)" inputmode="numeric" maxlength="10" required
+                     [disabled]="locked()" [class.invalid]="p.cedula.length === 10 && !ced(p.cedula)" />
+              @if (p.cedula.length === 10 && !ced(p.cedula)) { <span class="field-error">Revisa la cédula: no es válida.</span> }
+            }
             @if (locked()) { <span class="field-hint">Ya tienes solicitudes: para cambiarla pide ayuda a la institución.</span> }</label>
           <label class="field"><span class="field-label">Curso</span>
             <select class="select" name="course" [ngModel]="p.course" (ngModelChange)="setCourse($event)" required>
@@ -109,7 +119,7 @@ function split(full: string | null | undefined): { first: string; last: string }
           <div class="body ro">
             <dl class="kv">
               <dt>Nombres</dt><dd>{{ r.firstNames }}</dd><dt>Apellidos</dt><dd>{{ r.lastNames }}</dd>
-              <dt>Número de cédula</dt><dd class="tnum">{{ rp.cedula }}</dd><dt>Correo personal</dt><dd>{{ rp.email || '—' }}</dd>
+              <dt>{{ docLabel(rp.docType) }}</dt><dd class="tnum">{{ rp.cedula }}</dd><dt>Correo personal</dt><dd>{{ rp.email || '—' }}</dd>
               <dt>Celular</dt><dd class="tnum">{{ rp.phone }}</dd>
             </dl>
             <p class="alert alert-info wide" role="status"><span class="material-symbols-outlined" aria-hidden="true">lock</span>
@@ -129,10 +139,20 @@ function split(full: string | null | undefined): { first: string; last: string }
           <label class="field"><span class="field-label">Apellidos</span>
             <input class="input" name="rln" [ngModel]="r.lastNames" (ngModelChange)="r.lastNames = onlyLetters($event)" (blur)="r.lastNames = title(r.lastNames)" maxlength="60" required
                    aria-describedby="rln-hint" /><span class="field-hint" id="rln-hint">Sus dos apellidos.</span></label>
-          <label class="field"><span class="field-label">Número de cédula</span>
-            <input class="input tnum" name="rced" [ngModel]="r.cedula" (ngModelChange)="r.cedula = digits($event)" inputmode="numeric" maxlength="10" required
-                   [disabled]="!!primary() && !replacing()" [class.invalid]="r.cedula.length === 10 && !ced(r.cedula)" />
-            @if (r.cedula.length === 10 && !ced(r.cedula)) { <span class="field-error">Revisa la cédula: no es válida.</span> }</label>
+          <fieldset class="field doctype" [disabled]="!!primary() && !replacing()"><legend class="field-label">Documento del representante</legend>
+            <label><input type="radio" name="rdt" value="cedula" [ngModel]="r.docType" (ngModelChange)="r.docType = $event; r.cedula = ''" /> Cédula</label>
+            <label><input type="radio" name="rdt" value="pasaporte" [ngModel]="r.docType" (ngModelChange)="r.docType = $event; r.cedula = ''" /> Pasaporte (extranjeros)</label>
+          </fieldset>
+          <label class="field"><span class="field-label">{{ r.docType === 'pasaporte' ? 'Número de pasaporte' : 'Número de cédula' }}</span>
+            @if (r.docType === 'pasaporte') {
+              <input class="input tnum" name="rced" [ngModel]="r.cedula" (ngModelChange)="r.cedula = passport($event)" maxlength="20" required autocapitalize="characters"
+                     [disabled]="!!primary() && !replacing()" [class.invalid]="r.cedula.length >= 5 && !idOk(r.cedula, 'pasaporte')" />
+              <span class="field-hint">Letras y números, tal como aparece en el pasaporte.</span>
+            } @else {
+              <input class="input tnum" name="rced" [ngModel]="r.cedula" (ngModelChange)="r.cedula = digits($event)" inputmode="numeric" maxlength="10" required
+                     [disabled]="!!primary() && !replacing()" [class.invalid]="r.cedula.length === 10 && !ced(r.cedula)" />
+              @if (r.cedula.length === 10 && !ced(r.cedula)) { <span class="field-error">Revisa la cédula: no es válida.</span> }
+            }</label>
           <label class="field"><span class="field-label">Correo personal</span>
             <input class="input" type="email" name="rmail" [(ngModel)]="r.email" autocomplete="off" required placeholder="nombre@gmail.com"
                    aria-describedby="rmail-hint" /><span class="field-hint" id="rmail-hint">El correo que usa el representante (Gmail, Hotmail, Outlook…).</span></label>
@@ -161,6 +181,10 @@ function split(full: string | null | undefined): { first: string; last: string }
     }
   `,
   styles: `
+    .doctype { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
+    .doctype legend { width: 100%; margin-bottom: 4px; }
+    .doctype label { display: inline-flex; gap: 6px; align-items: center; font: var(--body-md); cursor: pointer; }
+    .doctype input { accent-color: var(--primary-container); width: 16px; height: 16px; }
     .steps button { display: inline-flex; align-items: center; gap: 8px; }
     .steps button:disabled { opacity: 0.55; cursor: not-allowed; }
     .num { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-container-highest); font: var(--label-sm); }
@@ -203,8 +227,13 @@ export class ProfilePage {
   readonly paralelos = computed(() => paralelosFor(this.courseSig(), this.specialtySig()));
   readonly primary = computed(() => this.reps().find((x) => x.isPrimary) ?? null);
   readonly hasPrimary = computed(() => this.hasProfile() && !!this.primary());
-  p = { firstNames: '', lastNames: '', cedula: '', course: '', specialty: '', paralelo: '' };
-  r = { firstNames: '', lastNames: '', cedula: '', email: '', phone: '' };
+  p: { firstNames: string; lastNames: string; cedula: string; docType: DocType; course: string; specialty: string; paralelo: string } =
+    { firstNames: '', lastNames: '', cedula: '', docType: 'cedula', course: '', specialty: '', paralelo: '' };
+  r: { firstNames: string; lastNames: string; cedula: string; docType: DocType; email: string; phone: string } =
+    { firstNames: '', lastNames: '', cedula: '', docType: 'cedula', email: '', phone: '' };
+  readonly passport = normalizePassport;
+  readonly idOk = validateIdentity;
+  docLabel(t?: string | null) { return t === 'pasaporte' ? 'Pasaporte' : 'Número de cédula'; }
 
   constructor() { void this.load(); }
 
@@ -226,8 +255,9 @@ export class ProfilePage {
   private fillRep(rep: Rep | null) {
     const sp = split(rep?.names);
     this.r = rep
-      ? { firstNames: rep.firstNames ?? sp.first, lastNames: rep.lastNames ?? sp.last, cedula: rep.cedula, email: rep.email ?? '', phone: rep.phone ?? '' }
-      : { firstNames: '', lastNames: '', cedula: '', email: '', phone: '' };
+      ? { firstNames: rep.firstNames ?? sp.first, lastNames: rep.lastNames ?? sp.last, cedula: rep.cedula, docType: (rep.docType ?? 'cedula') as DocType,
+          email: rep.email ?? '', phone: rep.phone ?? '' }
+      : { firstNames: '', lastNames: '', cedula: '', docType: 'cedula' as DocType, email: '', phone: '' };
   }
 
   async load() {
@@ -240,7 +270,8 @@ export class ProfilePage {
         const pr = x.profile;
         const sp = split(pr.names);
         this.hasProfile.set(true);
-        this.p = { firstNames: pr.firstNames ?? sp.first, lastNames: pr.lastNames ?? sp.last, cedula: pr.cedula ?? '', course: pr.course ?? '',
+        this.p = { firstNames: pr.firstNames ?? sp.first, lastNames: pr.lastNames ?? sp.last, cedula: pr.cedula ?? '',
+          docType: (pr.docType ?? 'cedula') as DocType, course: pr.course ?? '',
           specialty: pr.specialty ?? '', paralelo: pr.paralelo ?? '' };
         this.courseSig.set(this.p.course);
         this.specialtySig.set(this.p.specialty);
@@ -259,7 +290,9 @@ export class ProfilePage {
     this.pErr.set(null);
     const p = this.p;
     if (!p.firstNames.trim() || p.lastNames.trim().split(/\s+/).length < 2) { this.pErr.set('Escribe tus nombres y tus dos apellidos.'); return; }
-    if (!this.ced(p.cedula)) { this.pErr.set('Revisa la cédula: no es válida.'); return; }
+    if (!validateIdentity(p.cedula, p.docType)) {
+      this.pErr.set(p.docType === 'pasaporte' ? 'Revisa el pasaporte: de 5 a 20 letras o números.' : 'Revisa la cédula: no es válida.'); return;
+    }
     if (!p.course) { this.pErr.set('Elige tu curso.'); return; }
     if (this.bach() && !p.specialty) { this.pErr.set('Elige tu especialidad.'); return; }
     if (!p.paralelo) { this.pErr.set(this.bach() ? 'Elige el curso de tu especialidad.' : 'Elige tu paralelo.'); return; }
@@ -267,7 +300,7 @@ export class ProfilePage {
     this.busy.set(true);
     try {
       const body: Record<string, unknown> = { firstNames: toTitleCase(p.firstNames.trim()), lastNames: toTitleCase(p.lastNames.trim()),
-        cedula: p.cedula, course: p.course, paralelo: p.paralelo };
+        cedula: p.cedula, docType: p.docType, course: p.course, paralelo: p.paralelo };
       if (this.bach()) body['specialty'] = p.specialty;
       const x = await this.api.saveProfile(body);
       this.locks.set(x.locks);
@@ -290,7 +323,9 @@ export class ProfilePage {
     this.rNote.set(null);
     const r = this.r;
     if (!r.firstNames.trim() || r.lastNames.trim().split(/\s+/).length < 2) { this.rErr.set('Escribe los nombres y los dos apellidos del representante.'); return; }
-    if (!this.ced(r.cedula)) { this.rErr.set('Revisa la cédula del representante.'); return; }
+    if (!validateIdentity(r.cedula, r.docType)) {
+      this.rErr.set(r.docType === 'pasaporte' ? 'Revisa el pasaporte del representante: de 5 a 20 letras o números.' : 'Revisa la cédula del representante.'); return;
+    }
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r.email.trim())) { this.rErr.set('Revisa el correo del representante: no es válido.'); return; }
     if (!PHONE.test(r.phone)) { this.rErr.set('El celular debe empezar con 0 y tener 9 o 10 dígitos.'); return; }
     const names = { firstNames: toTitleCase(r.firstNames.trim()), lastNames: toTitleCase(r.lastNames.trim()) };
@@ -307,7 +342,7 @@ export class ProfilePage {
       } else {
         // Primero se quita al anterior (la ventana de edición sigue abierta) y luego se registra al nuevo, que la cierra.
         if (current) await this.api.removeRep(current.linkId);
-        const x = await this.api.addRep({ ...names, cedula: r.cedula, email: r.email.trim(), phone: r.phone, isPrimary: true });
+        const x = await this.api.addRep({ ...names, cedula: r.cedula, docType: r.docType, email: r.email.trim(), phone: r.phone, isPrimary: true });
         this.reps.set(x.representatives);
         this.locks.set(x.locks);
         this.session.markProfileCompleted(x.completed);

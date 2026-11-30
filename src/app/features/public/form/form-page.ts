@@ -8,7 +8,7 @@ import { COURSE_CODES, COURSE_LABELS_LONG, PARALELOS, campusForCourse } from '..
 import { CupoInfo, ProcesoMejoraFormData } from '../../../core/models/models';
 import { PublicApiService } from '../../../core/services/public-api.service';
 import {
-  ecuadorianDniValidator, fullNameValidator, nonEmptyArrayValidator, onlyLetters, toTitleCase, validateEcuadorianDni,
+  anyIdentityValidator, fullNameValidator, nonEmptyArrayValidator, onlyLetters, toTitleCase, validateAnyIdentity,
 } from '../../../core/utils/validators';
 import { FormFooter } from '../../../shared/components/form-footer';
 import { MeApi, Rep } from '../../student/me-api.service';
@@ -42,9 +42,9 @@ export class FormPage {
 
   readonly form = new FormGroup({
     representativeName: new FormControl('', { nonNullable: true, validators: [fullNameValidator] }),
-    representativeDni: new FormControl('', { nonNullable: true, validators: [ecuadorianDniValidator] }),
+    representativeDni: new FormControl('', { nonNullable: true, validators: [anyIdentityValidator] }),
     studentName: new FormControl('', { nonNullable: true, validators: [fullNameValidator] }),
-    studentDni: new FormControl('', { nonNullable: true, validators: [ecuadorianDniValidator] }),
+    studentDni: new FormControl('', { nonNullable: true, validators: [anyIdentityValidator] }),
     course: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     paralelo: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     subjects: new FormControl<string[]>([], { nonNullable: true, validators: [nonEmptyArrayValidator] }),
@@ -116,7 +116,7 @@ export class FormPage {
     effect(() => {
       const { studentDni = '', course = '' } = this.value();
       const current = ++seq;
-      if (!validateEcuadorianDni(studentDni) || !course || this.aporteActivo() !== true) {
+      if (!validateAnyIdentity(studentDni) || !course || this.aporteActivo() !== true) {
         this.cupoInfo.set(null);
         return;
       }

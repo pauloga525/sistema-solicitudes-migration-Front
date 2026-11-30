@@ -15,7 +15,7 @@ import { SaApi } from '../sa-api.service';
     <a routerLink="/superadmin/representantes" class="back"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Representantes</a>
     @if (error()) { <p class="alert alert-error" role="alert">{{ error() }}</p> }
     @if (d(); as x) {
-      <div class="page-head"><div><h1>{{ x.names }}</h1><p class="lede">Cédula {{ x.cedula }} @if (!x.isActive) { · <span class="tag bad">Inactivo</span> }</p></div>
+      <div class="page-head"><div><h1>{{ x.names }}</h1><p class="lede">{{ x.docType === 'pasaporte' ? 'Pasaporte' : 'Cédula' }} {{ x.cedula }} @if (!x.isActive) { · <span class="tag bad">Inactivo</span> }</p></div>
         <div class="actions"><a class="btn btn-outline btn-sm" routerLink="/superadmin/solicitudes" [queryParams]="{ search: x.cedula }">Solicitudes donde figura</a></div></div>
       <div class="split">
         <section class="section"><header><h2>Estudiantes a cargo</h2></header>
