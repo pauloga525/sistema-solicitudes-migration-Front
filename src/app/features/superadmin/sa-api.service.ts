@@ -73,6 +73,7 @@ export class SaApi {
   }
   teachers(q: Dict) { return this.get<Page<TeacherRow> & { totals: { activos: number; sinCorreo: number }; lastImport: { at: string; summary: Dict } | null }>('/teachers', q); }
   teacher(id: string) { return this.get<TeacherDetail>(`/teachers/${id}`); }
+  createTeacher(b: { name: string; email: string }) { return this.post<TeacherDetail>('/teachers', b); }
   setTestAccount(studentId: string, enabled: boolean) { return this.post<{ testAccount: boolean }>(`/students/${studentId}/test-account`, { enabled }); }
   teacherCatalog() { return this.get<TeacherCatalog[]>('/teachers/catalog'); }
   addAssignment(id: string, a: TeacherAssignment) { return this.post<TeacherDetail>(`/teachers/${id}/assignments`, { course: a.course, paralelo: a.paralelo, subject: a.subject }); }

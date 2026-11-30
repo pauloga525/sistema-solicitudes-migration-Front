@@ -27,6 +27,16 @@ const PARTICLES = [
   { top: '40%', left: '45%', size: 7, color: '#002753', anim: 'f3', delay: '2s' },
 ];
 
+/** Mensaje del servidor dentro de un error HTTP cuya respuesta se pidió como blob. */
+async function blobMessage(err: unknown): Promise<string | null> {
+  const body = (err as { error?: unknown })?.error;
+  try {
+    const j = body instanceof Blob ? JSON.parse(await body.text()) : body;
+    const m = (j as { message?: unknown })?.message;
+    return Array.isArray(m) ? m.join(' ') : typeof m === 'string' ? m : null;
+  } catch { return null; }
+}
+
 @Component({
   selector: 'app-preview-page',
   imports: [FormFooter],
@@ -64,8 +74,10 @@ export class PreviewPage {
         this.pdfUrl.set(this.sanitizer.bypassSecurityTrustResourceUrl(`${this.objectUrl}#toolbar=0&navpanes=0&scrollbar=0`));
         this.stage.set('preview');
       },
-      () => {
+      (err: unknown) => {
+        // El motivo real (plazo cerrado, datos que no coinciden…). En respuestas blob el cuerpo llega como Blob.
         this.errorMsg.set('No se pudo generar la vista previa.');
+        void blobMessage(err).then((m) => m && this.errorMsg.set(m));
         this.stage.set('error');
       },
     );

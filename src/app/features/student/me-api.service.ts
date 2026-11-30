@@ -6,7 +6,8 @@ import { API_URL } from '../../core/config';
 export interface Profile { names: string; firstNames: string | null; lastNames: string | null; cedula: string; docType?: 'cedula' | 'pasaporte'; course: string; paralelo: string; specialty: string | null; padronMatch: boolean; completed: boolean; }
 export interface RosterData {
   student: { names: string; firstNames: string; lastNames: string; docType: 'cedula' | 'pasaporte'; cedula: string };
-  representatives: { relationship: string; names: string; docType: 'cedula' | 'pasaporte'; cedula: string; phone: string | null; email: string | null; isPrimary: boolean }[];
+  /** true si la institución tiene registrado a su representante (el estudiante debe escribir sus datos). */
+  hasRepresentative: boolean;
 }
 export interface Rep { id: string; linkId: string; names: string; firstNames: string | null; lastNames: string | null; cedula: string; docType?: 'cedula' | 'pasaporte'; phone: string; email: string | null; relationship: string; isPrimary: boolean; }
 export interface Locks { student: boolean; representative: boolean; }
@@ -22,7 +23,7 @@ export class MeApi {
   profile() { return firstValueFrom(this.http.get<{ email: string; profile: Profile | null; representatives: Rep[]; relationships: string[]; locks: Locks;
     roster?: RosterData | null; rosterMissing?: boolean; manualAllowed?: boolean }>(`${this.b}/profile`)); }
   /** Confirma los datos de la base institucional eligiendo curso, paralelo y especialidad. */
-  confirmProfile(b: { course: string; paralelo: string; specialty: string | null }) {
+  confirmProfile(b: { course: string; paralelo: string; specialty: string | null; repDocType?: string; repCedula?: string; repEmail?: string; repPhone?: string }) {
     return firstValueFrom(this.http.post<{ completed: boolean }>(`${this.b}/profile/confirm`, b));
   }
   saveProfile(p: Partial<Profile>) { return firstValueFrom(this.http.put<{ profile: Profile; representatives: Rep[]; locks: Locks }>(`${this.b}/profile`, p)); }

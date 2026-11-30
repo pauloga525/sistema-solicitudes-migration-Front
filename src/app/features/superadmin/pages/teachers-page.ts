@@ -25,16 +25,33 @@ type PreviewFilter = 'revisar' | 'sin_correo' | 'todos';
   template: `
     <div class="page-head"><div><h1>Docentes</h1>
       <p class="lede">Cuentas de los docentes y las materias que tienen en cada curso y paralelo. Ingresan con su correo institucional de Google y solo ven las solicitudes de sus materias.</p></div>
-      <div class="actions"><button type="button" class="btn btn-primary" (click)="openImport()">
+      <div class="actions"><button type="button" class="btn btn-outline" (click)="openNew()">
+        <span class="material-symbols-outlined" aria-hidden="true">person_add</span>Agregar docente</button>
+        <button type="button" class="btn btn-primary" (click)="openImport()">
         <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>Importar distributivo</button></div></div>
 
     @if (data()?.lastImport; as li) {
       <p class="muted last">Última importación {{ ago(li.at) }}: {{ li.summary['importados'] ?? li.summary['docentes'] }} docentes, {{ li.summary['asignaciones'] }} materias por curso y paralelo.</p>
     }
 
-    <form class="filters" (submit)="$event.preventDefault(); load(1)" role="search">
+    <form class="filters tfilters" (submit)="$event.preventDefault(); load(1)" role="search">
       <div class="field grow"><label class="field-label" for="tq">Buscar</label>
         <input id="tq" class="input" type="search" name="q" [(ngModel)]="q" placeholder="Nombre o correo" /></div>
+      <div class="field"><label class="field-label" for="tfc">Curso</label>
+        <select id="tfc" class="select" name="fc" [(ngModel)]="fCourse" (ngModelChange)="fParalelo = ''; fixSubject(); load(1)">
+          <option value="">Todos</option>
+          @for (c of catalog(); track c.course) { <option [value]="c.course">{{ short(c.course) }}</option> }
+        </select></div>
+      <div class="field"><label class="field-label" for="tfp">Paralelo</label>
+        <select id="tfp" class="select" name="fp" [(ngModel)]="fParalelo" (ngModelChange)="fixSubject(); load(1)" [disabled]="!fCourse">
+          <option value="">Todos</option>
+          @for (p of fParalelos(); track p.code) { <option [value]="p.code">{{ p.code }}{{ p.specialty ? ' · ' + p.specialty : '' }}</option> }
+        </select></div>
+      <div class="field fsub"><label class="field-label" for="tfs">Materia</label>
+        <select id="tfs" class="select" name="fs" [(ngModel)]="fSubject" (ngModelChange)="load(1)">
+          <option value="">Todas</option>
+          @for (m of fSubjects(); track m) { <option [value]="m">{{ m }}</option> }
+        </select></div>
       <div class="field"><label class="field-label" for="tst">Mostrar</label>
         <select id="tst" class="select" name="st" [(ngModel)]="status" (ngModelChange)="load(1)">
           <option value="activos">Activos</option>
@@ -148,6 +165,25 @@ type PreviewFilter = 'revisar' | 'sin_correo' | 'todos';
       </div>
     </dialog>
 
+    <!-- Agregar docente -->
+    <dialog #nw class="sheet" aria-labelledby="nw-title">
+      <div class="sheet-head"><h2 id="nw-title">Agregar docente</h2>
+        <button type="button" class="icon-btn" (click)="nw.close()" aria-label="Cerrar"><span class="material-symbols-outlined">close</span></button></div>
+      <form class="sheet-body" (submit)="$event.preventDefault(); createTeacher()">
+        <p class="muted">Para docentes que no están en el distributivo. Se crea su cuenta y ya puede ingresar con Google; luego le asignas sus materias.
+          Una nueva importación del distributivo no lo quita.</p>
+        <label class="field"><span class="field-label">Nombres y apellidos</span>
+          <input class="input" name="nn" [(ngModel)]="nt.name" maxlength="120" autocomplete="off" placeholder="Ej.: María José Andrade Ruiz" /></label>
+        <label class="field"><span class="field-label">Correo institucional</span>
+          <input class="input" type="email" name="ne" [(ngModel)]="nt.email" maxlength="254" autocomplete="off" placeholder="nombre@uets.edu.ec" /></label>
+        @if (ntError()) { <p class="alert alert-error" role="alert">{{ ntError() }}</p> }
+        <div class="form-actions">
+          <button type="button" class="btn btn-text" (click)="nw.close()">Cancelar</button>
+          <button type="submit" class="btn btn-primary" [disabled]="busy() || !nt.name.trim() || !nt.email.trim()">{{ busy() ? 'Guardando…' : 'Agregar docente' }}</button>
+        </div>
+      </form>
+    </dialog>
+
     <!-- Ficha del docente -->
     <dialog #det class="sheet" aria-labelledby="t-title" (close)="sel.set(null)">
       @if (sel(); as t) {
@@ -166,7 +202,7 @@ type PreviewFilter = 'revisar' | 'sin_correo' | 'todos';
               <dl class="kv">
                 <dt>Roles</dt><dd>{{ rolesLabel(acc) }}{{ acc.isActive ? '' : ' · desactivada' }}</dd>
                 <dt>Último ingreso</dt><dd>{{ acc.lastLoginAt ? dt(acc.lastLoginAt) : 'Aún no ha ingresado' }}</dd>
-                @if (t.manual) { <dt>Origen</dt><dd>Rol de docente asignado a mano (no viene del distributivo)</dd> }
+                @if (t.manual) { <dt>Origen</dt><dd>Agregado a mano (no viene del distributivo)</dd> }
               </dl>
               @if (acc.role === 'SUPERADMIN') {
                 <p class="muted small">Es super administrador: sus roles se cambian en Administradores.</p>
@@ -250,6 +286,10 @@ type PreviewFilter = 'revisar' | 'sin_correo' | 'todos';
     .chk input { width: 18px; height: 18px; accent-color: var(--primary-container); }
     .small { font-size: 0.8125rem; margin: 0; }
     .row .select { flex: 1 1 200px; width: auto; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tfilters { flex-wrap: wrap; }
+    .tfilters .fsub { flex: 1 1 220px; min-width: 200px; }
+    .tfilters .fsub .select { width: 100%; }
     .addasg { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; }
     .addasg .field { min-width: 120px; }
     .addasg .grow { flex: 1 1 200px; }
@@ -261,6 +301,7 @@ export class TeachersPage {
   private readonly toast = inject(ToastService);
   private readonly imp = viewChild.required<ElementRef<HTMLDialogElement>>('imp');
   private readonly det = viewChild.required<ElementRef<HTMLDialogElement>>('det');
+  private readonly nw = viewChild.required<ElementRef<HTMLDialogElement>>('nw');
   readonly match = MATCH;
   readonly ago = fmtAgo;
   readonly dt = fmtDateTime;
@@ -269,6 +310,21 @@ export class TeachersPage {
   readonly busy = signal(false);
   q = '';
   status: ListFilter = 'activos';
+  // filtros por materia, curso y paralelo
+  fCourse = '';
+  fParalelo = '';
+  fSubject = '';
+  fParalelos() { return this.catalog().find((c) => c.course === this.fCourse)?.paralelos ?? []; }
+  fSubjects(): string[] {
+    const cats = this.fCourse ? this.catalog().filter((c) => c.course === this.fCourse) : this.catalog();
+    const pars = cats.flatMap((c) => c.paralelos).filter((p) => !this.fParalelo || p.code === this.fParalelo);
+    return [...new Set(pars.flatMap((p) => p.subjects))].sort((a, b) => a.localeCompare(b, 'es'));
+  }
+  fixSubject() { if (this.fSubject && !this.fSubjects().includes(this.fSubject)) this.fSubject = ''; }
+
+  // alta manual
+  nt = { name: '', email: '' };
+  readonly ntError = signal<string | null>(null);
 
   // importación
   dist: File | null = null;
@@ -307,11 +363,15 @@ export class TeachersPage {
   paralelos() { return this.catalog().find((c) => c.course === this.asg.course)?.paralelos ?? []; }
   materias() { return this.paralelos().find((p) => p.code === this.asg.paralelo)?.subjects ?? []; }
 
-  constructor() { void this.load(1); }
+  constructor() {
+    void this.load(1);
+    this.api.teacherCatalog().then((c) => this.catalog.set(c), () => undefined);
+  }
 
   async load(page: number) {
     this.error.set(null);
-    try { this.data.set(await this.api.teachers({ q: this.q, status: this.status, page })); }
+    try { this.data.set(await this.api.teachers({ q: this.q, status: this.status, page,
+      course: this.fCourse, paralelo: this.fCourse ? this.fParalelo : '', subject: this.fSubject })); }
     catch (e) { this.error.set(apiMessage(e, 'No pudimos cargar los docentes.')); }
   }
 
@@ -367,6 +427,23 @@ export class TeachersPage {
       this.result.set(await this.api.teacherConfirm(p.draftId, emails, [...this.exclude()]));
       this.toast.ok('Docentes importados');
     } catch (e) { this.impError.set(apiMessage(e, 'No se pudo aplicar la importación.')); }
+    finally { this.busy.set(false); }
+  }
+
+  openNew() {
+    this.nt = { name: '', email: '' };
+    this.ntError.set(null);
+    this.nw().nativeElement.showModal();
+  }
+  async createTeacher() {
+    this.busy.set(true); this.ntError.set(null);
+    try {
+      const d = await this.api.createTeacher({ name: this.nt.name.trim(), email: this.nt.email.trim() });
+      this.nw().nativeElement.close();
+      this.toast.ok('Docente agregado: ya puede ingresar con Google. Asígnale sus materias.');
+      void this.load(1);
+      await this.openTeacher({ id: d.id } as TeacherRow);
+    } catch (e) { this.ntError.set(apiMessage(e, 'No se pudo agregar el docente.')); }
     finally { this.busy.set(false); }
   }
 

@@ -244,16 +244,18 @@ await step('Bandeja: franja de estados, filtros y exportación a Excel', async (
   await p.getByRole('button', { name: 'Limpiar búsqueda' }).click();
 });
 
-await step('Detalle: abrir solo visualiza; aprobar a mano; expediente de seguimiento; PDF', async () => {
+await step('Detalle: abrir solo visualiza; proceso de mejora sin aprobar a mano; expediente; PDF', async () => {
   const p = ad.page;
   await p.getByRole('cell', { name: requestNumber }).click();
   await p.waitForURL('**/admin/solicitudes/**');
-  await p.getByText('Esta solicitud espera tu decisión.').waitFor();
+  await p.getByText('En espera de que el docente programe la evaluación.').waitFor();
   await p.getByText('En revisión').first().waitFor();
   await p.getByRole('heading', { name: 'Seguimiento de la evaluación' }).waitFor();
   await p.getByRole('heading', { name: 'Línea de tiempo y constancia de avisos' }).waitFor();
-  await p.getByRole('button', { name: 'Aprobar' }).click();
-  await p.getByText('Aprobado').first().waitFor();
+  assert.equal(await p.getByRole('button', { name: 'Aprobar' }).count(), 0, 'proceso de mejora: se aprueba al programar');
+  await p.getByRole('button', { name: 'Negar' }).waitFor();
+  const r = await api(ad.ctx, 'PATCH', `/requests/${await p.evaluate(() => location.pathname.split('/').pop())}/status`, { status: 'aprobado' });
+  assert.equal(r.status(), 409, 'el servidor tampoco deja aprobar a mano');
   await shot(p, '06-detalle');
   const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: /Descargar PDF/ }).click()]);
   assert.equal(dl.suggestedFilename(), `solicitud-${requestNumber}.pdf`);
@@ -400,14 +402,14 @@ await step('SUPERADMIN: corrección de estado con motivo y auditoría', async ()
   await p.goto(`${BASE}/superadmin/solicitudes?search=${requestNumber}`);
   await p.getByRole('link', { name: requestNumber }).click();
   await p.getByRole('heading', { name: 'Corregir estado' }).waitFor();
-  await p.getByLabel('Nuevo estado').selectOption('en_revision');
+  await p.getByLabel('Nuevo estado').selectOption('rechazado');
   await p.getByRole('button', { name: 'Corregir estado…' }).click();
   const confirmBtn = p.getByRole('button', { name: 'Corregir estado', exact: true });
   assert.equal(await confirmBtn.isDisabled(), true, 'sin motivo no se puede confirmar');
-  await p.locator('dialog.confirm textarea').fill('Prueba E2E: reapertura controlada');
+  await p.locator('dialog.confirm textarea').fill('Prueba E2E: corrección controlada');
   await confirmBtn.click();
   await p.getByText('Estado corregido por SUPERADMIN').waitFor();
-  await p.getByText('Prueba E2E: reapertura controlada').waitFor();
+  await p.getByText('Prueba E2E: corrección controlada').first().waitFor();
   await shot(p, '10-sa-correccion');
 });
 

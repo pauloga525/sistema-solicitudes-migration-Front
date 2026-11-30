@@ -34,18 +34,10 @@ function split(full: string | null | undefined): { first: string; last: string }
       <section class="section confirm" aria-labelledby="h-conf">
         <header><h2 id="h-conf">Confirma tus datos</h2><span class="end muted">{{ email() }}</span></header>
         <div class="body stack">
-          <p class="lead">La institución ya registró tus datos y los de tus representantes. Revísalos con cuidado y elige tu curso.</p>
-          <div class="two">
-            <div class="card"><h3>Estudiante</h3>
-              <dl class="kv"><dt>Nombres</dt><dd>{{ ro.student.names }}</dd>
-                <dt>{{ ro.student.docType === 'pasaporte' ? 'Pasaporte' : 'Cédula' }}</dt><dd class="tnum">{{ ro.student.cedula }}</dd></dl></div>
-            @for (x of ro.representatives; track $index) {
-              <div class="card"><h3>{{ x.relationship }}@if (x.isPrimary) { <span class="tag gold">Representante principal</span> }</h3>
-                <dl class="kv"><dt>Nombres</dt><dd>{{ x.names }}</dd>
-                  <dt>{{ x.docType === 'pasaporte' ? 'Pasaporte' : 'Cédula' }}</dt><dd class="tnum">{{ x.cedula }}</dd>
-                  <dt>Celular</dt><dd class="tnum">{{ x.phone || '—' }}</dd><dt>Correo</dt><dd>{{ x.email || '—' }}</dd></dl></div>
-            } @empty { <p class="alert alert-warning">No hay representantes registrados en la base. Comunícate con secretaría antes de continuar.</p> }
-          </div>
+          <p class="lead">La institución ya registró tus datos. Revísalos, elige tu curso y escribe los datos de tu representante legal.</p>
+          <div class="card"><h3>Estudiante</h3>
+            <dl class="kv"><dt>Nombres</dt><dd>{{ ro.student.names }}</dd>
+              <dt>{{ ro.student.docType === 'pasaporte' ? 'Pasaporte' : 'Cédula' }}</dt><dd class="tnum">{{ ro.student.cedula }}</dd></dl></div>
           <div class="pick">
             <label class="field"><span class="field-label">Curso</span>
               <select class="select" name="ccourse" [ngModel]="p.course" (ngModelChange)="setCourse($event)" required>
@@ -65,6 +57,29 @@ function split(full: string | null | undefined): { first: string; last: string }
                 @for (x of paralelos(); track x) { <option [value]="x">{{ x }}</option> }
               </select></label>
           </div>
+          @if (ro.hasRepresentative) {
+            <div class="repbox">
+              <h3>Datos de tu representante legal</h3>
+              <p class="muted">Eres menor de edad: tu representante legal autoriza la solicitud. Escribe sus datos junto a él o ella;
+                deben coincidir con los que tiene registrados la institución.</p>
+              <fieldset class="field doctype"><legend class="field-label">Documento del representante</legend>
+                <label><input type="radio" name="crdt" value="cedula" [ngModel]="rc.docType" (ngModelChange)="rc.docType = $event; rc.cedula = ''" /> Cédula</label>
+                <label><input type="radio" name="crdt" value="pasaporte" [ngModel]="rc.docType" (ngModelChange)="rc.docType = $event; rc.cedula = ''" /> Pasaporte</label>
+              </fieldset>
+              <div class="pick">
+                <label class="field"><span class="field-label">{{ rc.docType === 'pasaporte' ? 'Número de pasaporte' : 'Número de cédula' }}</span>
+                  @if (rc.docType === 'pasaporte') {
+                    <input class="input tnum" name="crced" [ngModel]="rc.cedula" (ngModelChange)="rc.cedula = passport($event)" maxlength="20" autocomplete="off" />
+                  } @else {
+                    <input class="input tnum" name="crced" [ngModel]="rc.cedula" (ngModelChange)="rc.cedula = digits($event)" inputmode="numeric" maxlength="10" autocomplete="off" />
+                  }</label>
+                <label class="field"><span class="field-label">Correo personal</span>
+                  <input class="input" type="email" name="crmail" [(ngModel)]="rc.email" autocomplete="off" placeholder="nombre@gmail.com" /></label>
+                <label class="field"><span class="field-label">Celular</span>
+                  <input class="input tnum" name="crtel" [ngModel]="rc.phone" (ngModelChange)="rc.phone = digits($event)" inputmode="tel" maxlength="10" autocomplete="off" placeholder="09xxxxxxxx" /></label>
+              </div>
+            </div>
+          }
           <div class="warn-big" role="note"><span class="material-symbols-outlined" aria-hidden="true">warning</span>
             <div><strong>Revisa bien antes de confirmar.</strong> Estos datos aparecerán en tus solicitudes y en el comprobante oficial,
               y después no podrás cambiarlos. Si algo está mal, <b>no confirmes</b> y acércate a secretaría.</div></div>
@@ -82,7 +97,7 @@ function split(full: string | null | undefined): { first: string; last: string }
           <div class="sure-icon"><span class="material-symbols-outlined" aria-hidden="true">priority_high</span></div>
           <h2 id="sure-title">¿Estás seguro de que tus datos son correctos?</h2>
           <p>{{ ro.student.names }} · {{ courseLabels[p.course] }} {{ p.paralelo }}@if (p.specialty) { · {{ p.specialty }} }</p>
-          <p class="muted">Al confirmar, tus datos y los de tus representantes quedan registrados y <b>no podrás cambiarlos</b>.</p>
+          <p class="muted">Al confirmar, tus datos y los de tu representante quedan registrados y <b>no podrás cambiarlos</b>.</p>
           <div class="dialog-actions">
             <button type="button" class="btn btn-text" (click)="closeSure()">Volver a revisar</button>
             <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="doConfirm()">{{ busy() ? 'Guardando…' : 'Sí, mis datos son correctos' }}</button>
@@ -253,6 +268,9 @@ function split(full: string | null | undefined): { first: string; last: string }
     .confirm .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
     .confirm .card { border: 1px solid var(--outline-variant); border-radius: 12px; padding: 14px; background: var(--surface-container-lowest); }
     .confirm .card h3 { font: var(--title-md); margin: 0 0 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .repbox { border: 1px solid var(--outline-variant); border-radius: 12px; padding: 14px; display: grid; gap: 10px; }
+    .repbox h3 { margin: 0; font: var(--title-md); } .repbox p { margin: 0; }
+    .confirm .card { max-width: 520px; }
     .confirm .pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
     .warn-big { display: flex; gap: 12px; align-items: flex-start; padding: 16px 18px; border-radius: 12px; background: #fff3cd; border: 2px solid #e0a100; color: #4a3500; font: var(--body-md); }
     .warn-big .material-symbols-outlined { font-size: 28px; color: #b07d00; }
@@ -322,6 +340,8 @@ export class ProfilePage {
   docLabel(t?: string | null) { return t === 'pasaporte' ? 'Pasaporte' : 'Número de cédula'; }
 
   readonly roster = signal<RosterData | null>(null);
+  /** Representante legal escrito por el estudiante (se compara en el servidor con la base de la institución). */
+  rc: { docType: DocType; cedula: string; email: string; phone: string } = { docType: 'cedula', cedula: '', email: '', phone: '' };
   readonly manualAllowed = signal(true);
   readonly cErr = signal<string | null>(null);
   readonly sureOpen = signal(false);
@@ -334,6 +354,14 @@ export class ProfilePage {
     if (!this.p.course) { this.cErr.set('Elige tu curso.'); return; }
     if (this.bach() && !this.p.specialty) { this.cErr.set('Elige tu especialidad.'); return; }
     if (!this.p.paralelo) { this.cErr.set(this.bach() ? 'Elige el curso de tu especialidad.' : 'Elige tu paralelo.'); return; }
+    if (this.roster()?.hasRepresentative) {
+      const r = this.rc;
+      // Solo forma: la cédula se compara en el servidor con la registrada (algunas oficiales no pasan el dígito verificador).
+      if (r.docType === 'cedula' ? !/^\d{10}$/.test(r.cedula) : !validateIdentity(r.cedula, r.docType)) {
+        this.cErr.set(r.docType === 'pasaporte' ? 'Revisa el pasaporte del representante.' : 'La cédula del representante debe tener 10 dígitos.'); return; }
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r.email.trim())) { this.cErr.set('Revisa el correo del representante.'); return; }
+      if (!PHONE.test(r.phone)) { this.cErr.set('El celular debe empezar con 0 y tener 9 o 10 dígitos.'); return; }
+    }
     this.sureOpen.set(true);
     queueMicrotask(() => this.sureDlg()?.nativeElement.showModal());
   }
@@ -341,7 +369,9 @@ export class ProfilePage {
   async doConfirm() {
     this.busy.set(true);
     try {
-      await this.api.confirmProfile({ course: this.p.course, paralelo: this.p.paralelo, specialty: this.bach() ? this.p.specialty : null });
+      const rep = this.roster()?.hasRepresentative
+        ? { repDocType: this.rc.docType, repCedula: this.rc.cedula, repEmail: this.rc.email.trim(), repPhone: this.rc.phone } : {};
+      await this.api.confirmProfile({ course: this.p.course, paralelo: this.p.paralelo, specialty: this.bach() ? this.p.specialty : null, ...rep });
       this.closeSure();
       this.toast.ok('Datos confirmados. Ya puedes enviar tus solicitudes.');
       this.roster.set(null);

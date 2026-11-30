@@ -31,10 +31,17 @@
     }
     @if (isPending()) {
       <div class="decide">
-        <p><strong>Esta solicitud espera tu decisión.</strong> Al negarla, el motivo queda registrado y lo ve el estudiante.</p>
+        @if (isProcesoMejora()) {
+          <p><strong>En espera de que el docente programe la evaluación.</strong> Se aprueba sola en ese momento.
+            Si no corresponde, puedes negarla: el motivo queda registrado y lo ve el estudiante.</p>
+        } @else {
+          <p><strong>Esta solicitud espera tu decisión.</strong> Al negarla, el motivo queda registrado y lo ve el estudiante.</p>
+        }
         <div class="acts">
           <button type="button" class="btn btn-danger-outline btn-sm" (click)="openDeny()" [disabled]="actionLoading()">Negar</button>
-          <button type="button" class="btn btn-success btn-sm" (click)="approve()" [disabled]="actionLoading()">{{ actionLoading() ? 'Procesando...' : 'Aprobar' }}</button>
+          @if (!isProcesoMejora()) {
+            <button type="button" class="btn btn-success btn-sm" (click)="approve()" [disabled]="actionLoading()">{{ actionLoading() ? 'Procesando...' : 'Aprobar' }}</button>
+          }
         </div>
       </div>
     }
