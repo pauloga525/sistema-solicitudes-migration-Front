@@ -309,7 +309,8 @@ await step('Panel docente (vista previa): aviso de novedades, seguimiento y noti
   await p.getByRole('button', { name: 'Ver solicitudes' }).click();
   await p.waitForURL('**/docente/solicitudes?track=por_atender');
   await p.getByText('Vista previa con datos de ejemplo.').waitFor();
-  await p.locator('tbody tr').first().click();  // la fila abre la solicitud
+  await p.locator('tbody tr.ghead').first().waitFor();  // agrupadas por curso, paralelo y materia
+  await p.locator('tbody tr.clickable').first().click();  // la fila abre la solicitud
   await p.waitForURL('**/docente/solicitudes/**');
   await p.getByRole('heading', { name: 'Tu seguimiento' }).waitFor();
   await p.getByLabel(/Fecha y hora/).fill('2026-12-01T09:00');

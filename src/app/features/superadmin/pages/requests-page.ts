@@ -8,7 +8,8 @@ import { STATUS_LABELS, STATUS_ORDER, downloadBlob, fmtDateTime } from '../../..
 import { Pager } from '../../../shared/ui/pager';
 import { EmptyState, SkeletonRows, StatusKey } from '../../../shared/ui/states';
 import { ToastService } from '../../../shared/ui/toast.service';
-import { Page, Period, ReqRow, SaApi } from '../sa-api.service';
+import { Page, PartialApproval, Period, ReqRow, SaApi } from '../sa-api.service';
+import { ConfirmService } from '../../../shared/ui/confirm.service';
 
 @Component({
   selector: 'app-sa-requests',
@@ -23,6 +24,28 @@ import { Page, Period, ReqRow, SaApi } from '../sa-api.service';
           <span class="material-symbols-outlined" aria-hidden="true">download</span>{{ exporting() ? 'Generando…' : 'Exportar Excel' }}</button>
       </div>
     </div>
+
+    @if (partial().length) {
+      <div class="alert alert-warning partial" role="status">
+        <span class="material-symbols-outlined" aria-hidden="true">rule</span>
+        <div>
+          <p><strong>{{ partial().length }} {{ partial().length === 1 ? 'solicitud aparece' : 'solicitudes aparecen' }} como «Aprobado» sin tener programadas todas sus materias.</strong>
+            Quedaron así con la regla anterior (se aprobaba al programar la primera materia). Ahora cada materia tiene su estado y la solicitud se aprueba cuando todas están programadas.</p>
+          @if (showPartial()) {
+            <ul class="plist">
+              @for (x of partial(); track x.id) {
+                <li><a [routerLink]="['/superadmin/solicitudes', x.id]" class="mono">{{ x.requestNumber }}</a> · {{ x.studentName }} · {{ courseShort[x.course] ?? x.course }} {{ x.paralelo }}
+                  — falta programar: <b>{{ x.pendientes.join(', ') }}</b>@if (x.programadas.length) { <span class="muted"> (programada: {{ x.programadas.join(', ') }})</span> }</li>
+              }
+            </ul>
+          }
+          <div class="pacts">
+            <button type="button" class="btn btn-text btn-sm" (click)="showPartial.set(!showPartial())">{{ showPartial() ? 'Ocultar lista' : 'Ver cuáles son' }}</button>
+            <button type="button" class="btn btn-primary btn-sm" [disabled]="busy()" (click)="fixPartial()">Devolverlas a «En revisión»…</button>
+          </div>
+        </div>
+      </div>
+    }
 
     <div class="stages" role="group" aria-label="Filtrar por estado">
       @for (s of statuses; track s) {
@@ -103,6 +126,9 @@ import { Page, Period, ReqRow, SaApi } from '../sa-api.service';
     </dialog>
   `,
   styles: `
+    .partial { align-items: flex-start; margin-bottom: 14px; } .partial p { margin: 0; }
+    .plist { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; max-height: 240px; overflow: auto; }
+    .pacts { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
     .stages button.stage { border: 0; border-right: 1px solid var(--outline-variant); background: none; text-align: left; cursor: pointer; font: inherit; }
     .stages button.stage:last-child { border-right: 0; }
     .stages button.stage:hover { background: var(--surface-container-low); }
@@ -136,6 +162,9 @@ export class RequestsPage {
   readonly exporting = signal(false);
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
+  private readonly confirm = inject(ConfirmService);
+  readonly partial = signal<PartialApproval[]>([]);
+  readonly showPartial = signal(false);
 
   constructor() {
     queueMicrotask(() => {
@@ -145,6 +174,25 @@ export class RequestsPage {
       void this.load();
     });
     this.api.periods().then((p) => this.periods.set(p), () => undefined);
+    this.loadPartial();
+  }
+
+  loadPartial() { this.api.partialApprovals().then((r) => this.partial.set(r.rows), () => undefined); }
+  async fixPartial() {
+    const n = this.partial().length;
+    const reason = await this.confirm.ask({
+      title: 'Devolver a «En revisión»', confirmLabel: `Corregir ${n} ${n === 1 ? 'solicitud' : 'solicitudes'}`, tone: 'primary', reasonMin: 10,
+      risk: 'Pasan de «Aprobado» a «En revisión». No se borra nada: las fechas ya programadas y los avisos se mantienen, y cada solicitud guarda el motivo en su historial. Volverán a «Aprobado» solas cuando los docentes programen las materias que faltan.',
+    });
+    if (reason === null) return;
+    this.busy.set(true);
+    try {
+      const r = await this.api.fixPartialApprovals(reason);
+      this.toast.ok(`${r.corregidas} ${r.corregidas === 1 ? 'solicitud corregida' : 'solicitudes corregidas'}`);
+      this.loadPartial();
+      void this.load();
+    } catch (e) { this.toast.error(apiMessage(e, 'No se pudo corregir.')); }
+    finally { this.busy.set(false); }
   }
 
   hasFilters() { return Object.values(this.f).some(Boolean); }

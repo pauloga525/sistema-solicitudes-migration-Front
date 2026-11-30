@@ -367,6 +367,7 @@ export class ProfilePage {
   }
   closeSure() { this.sureDlg()?.nativeElement.close(); }
   async doConfirm() {
+    if (this.busy()) return; // evita el doble envío (doble toque en celulares)
     this.busy.set(true);
     try {
       const rep = this.roster()?.hasRepresentative
@@ -378,7 +379,14 @@ export class ProfilePage {
       this.loading.set(true);
       await this.load();
       if (this.hasPrimary()) void this.router.navigate(['/estudiante']);
-    } catch (e) { this.closeSure(); this.cErr.set(apiMessage(e, 'No se pudieron confirmar tus datos.')); }
+    } catch (e) {
+      this.closeSure();
+      if ((e as { error?: { code?: string } })?.error?.code === 'PROFILE_EXISTS') {
+        // Ya estaban guardados (otra pestaña o un intento anterior): se muestran en lugar de quedarse en el error.
+        this.roster.set(null); this.loading.set(true); await this.load(); return;
+      }
+      this.cErr.set(apiMessage(e, 'No se pudieron confirmar tus datos.'));
+    }
     finally { this.busy.set(false); }
   }
   wrongData() {

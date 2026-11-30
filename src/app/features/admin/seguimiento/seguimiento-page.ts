@@ -87,12 +87,19 @@ const STAGES: { key: EvalEstado | 'atrasadas'; label: string; cap: string }[] = 
       <div class="table-wrap">
         @if (loading() && !data()) { <app-skeleton-rows [rows]="6" [cols]="6" /> }
         @else if (data()?.rows?.length) {
-          <p class="count muted tnum">{{ data()!.total }} {{ data()!.total === 1 ? 'materia' : 'materias' }}</p>
+          <div class="countbar">
+            <p class="count muted tnum">{{ data()!.total }} {{ data()!.total === 1 ? 'materia' : 'materias' }}</p>
+            <label class="grp"><input type="checkbox" [checked]="grouped()" (change)="toggleGrouped()" /> Agrupar por curso, paralelo y materia</label>
+          </div>
           <div class="table-scroll">
             <table class="dtable">
               <thead><tr><th>Estudiante</th><th>Materia</th><th>Docente</th><th>Seguimiento</th><th>Avisos</th><th class="act"><span class="sr-only">Abrir</span></th></tr></thead>
               <tbody>
-                @for (r of data()!.rows; track r.requestId + r.subject) {
+                @for (r of data()!.rows; track r.requestId + r.subject; let i = $index) {
+                  @if (grouped() && (i === 0 || gkey(data()!.rows[i - 1]) !== gkey(r))) {
+                    <tr class="ghead"><td colspan="6"><b>{{ r.subject }}</b> · {{ r.courseLabel }} {{ r.paralelo }}
+                      <span class="muted tnum">· {{ groupCount(r) }} en esta página</span></td></tr>
+                  }
                   <tr [class.closed]="r.estado === 'no_requiere'">
                     <td><a class="strong" [routerLink]="['/admin/solicitudes', r.requestId]" fragment="seguimiento">{{ r.studentName }}</a>
                       @if (r.isTest) { <span class="tag warn" title="Solicitud de una cuenta de prueba">Prueba</span> }
@@ -130,6 +137,10 @@ const STAGES: { key: EvalEstado | 'atrasadas'; label: string; cap: string }[] = 
     </app-admin-layout>
   `,
   styles: `
+    .countbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-right: 16px; }
+    .grp { display: inline-flex; gap: 8px; align-items: center; font: var(--label-md); cursor: pointer; }
+    .grp input { width: 16px; height: 16px; accent-color: var(--primary-container); }
+    tr.ghead td { background: var(--surface-container-low); border-top: 2px solid var(--outline-variant); padding-block: 8px; }
     .stages.seven { grid-template-columns: repeat(7, minmax(0, 1fr)); }
     @media (max-width: 1100px) { .stages.seven { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
     @media (max-width: 640px) { .stages.seven { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -176,6 +187,11 @@ export class SeguimientoPage {
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
   readonly exporting = signal(false);
+  /** Junta las materias del mismo curso, paralelo y materia (el servidor ordena así). */
+  readonly grouped = signal(true);
+  gkey(r: EvalRow) { return `${r.course}|${r.paralelo}|${r.subject}`; }
+  groupCount(r: EvalRow) { const k = this.gkey(r); return (this.data()?.rows ?? []).filter((x) => this.gkey(x) === k).length; }
+  toggleGrouped() { this.grouped.update((v) => !v); void this.search(1); }
   private readonly curriculum = signal<{ byCourse: Record<string, string[]> } | null>(null);
   f: Required<Omit<EvalFilters, 'page'>> = { estado: '', course: '', paralelo: '', subject: '', teacher: '', q: '' };
 
@@ -196,7 +212,7 @@ export class SeguimientoPage {
   async search(page: number) {
     this.loading.set(true);
     this.error.set(null);
-    try { this.data.set(await this.api.list({ ...this.f, page })); }
+    try { this.data.set(await this.api.list({ ...this.f, page }, this.grouped())); }
     catch (e) { this.error.set(apiMessage(e, 'No se pudo cargar el seguimiento.')); }
     finally { this.loading.set(false); }
   }

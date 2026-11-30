@@ -46,6 +46,8 @@ export interface TeacherItem {
   subject: string;
   /** Estado administrativo de la solicitud (pendiente, en revisión, aprobado, rechazado, cancelado). */
   requestStatus: string;
+  /** Estado de ESTA materia: en revisión hasta que el docente programa la evaluación; luego aprobada. */
+  subjectStatus: string;
   submittedAt: string;
   track: TrackStatus;
   /** Fecha y hora de la evaluación (hora de Ecuador, "AAAA-MM-DDTHH:MM"), si está programada. */

@@ -52,7 +52,7 @@ export class SeguimientoApi {
     return p;
   }
 
-  list(f: EvalFilters) { return firstValueFrom(this.http.get<EvalPage>(this.b, { params: this.params(f) })); }
+  list(f: EvalFilters, agrupar = false) { return firstValueFrom(this.http.get<EvalPage>(this.b, { params: this.params(f).set('agrupar', agrupar) })); }
   expediente(requestId: string) { return firstValueFrom(this.http.get<Expediente>(`${this.b}/request/${encodeURIComponent(requestId)}`)); }
   exportCsv(f: EvalFilters) {
     const { page: _p, ...rest } = f;

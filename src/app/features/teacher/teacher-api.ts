@@ -66,10 +66,16 @@ function seedItems(lastVisit: string): TeacherItem[] {
     return {
       id: `demo-${i + 1}`, requestId: `req-${i + 1}`, requestNumber: `PM-2026-${String(120 - i).padStart(4, '0')}`,
       studentName: STUDENTS[i % STUDENTS.length], course: as.course, paralelo: as.paralelo, specialty: as.specialty,
-      subject: as.subject, requestStatus: st, submittedAt, track: tr, scheduledAt: sch, note: null,
+      subject: as.subject, requestStatus: st, subjectStatus: subjectStatus(st, tr), submittedAt, track: tr, scheduledAt: sch, note: null,
       isNew: submittedAt > lastVisit,
     };
   });
+}
+
+/** Igual que el servidor: cada materia tiene su propio estado. */
+export function subjectStatus(requestStatus: string, track: TrackStatus): string {
+  if (CLOSED_REQUEST.has(requestStatus)) return requestStatus;
+  return track === 'por_atender' ? 'en_revision' : 'aprobado';
 }
 
 function fold(s: string): string {
@@ -149,7 +155,7 @@ export class DemoTeacherApi extends TeacherApi {
   updateTrack(ids: string[], u: TrackUpdate): Promise<TeacherItem[]> {
     const set = new Set(ids);
     this.data = this.data.map((i) => (set.has(i.id) && !CLOSED_REQUEST.has(i.requestStatus)
-      ? { ...i, track: u.track, scheduledAt: u.track === 'programada' ? (u.scheduledAt ?? null) : null, note: u.note ?? i.note, isNew: false }
+      ? { ...i, track: u.track, subjectStatus: subjectStatus(i.requestStatus, u.track), scheduledAt: u.track === 'programada' ? (u.scheduledAt ?? null) : null, note: u.note ?? i.note, isNew: false }
       : i));
     return this.wait(this.data.filter((i) => set.has(i.id)));
   }

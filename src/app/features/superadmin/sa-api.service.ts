@@ -9,6 +9,7 @@ export type Dict = Record<string, unknown>;
 export type TeacherMatch = 'exacto' | 'coincidencia' | 'aproximado' | 'ambiguo' | 'sin_correo' | 'anterior';
 export interface TeacherPreviewRow { nameKey: string; name: string; email: string | null; match: TeacherMatch; candidates: string[]; materias: number; }
 export interface TeacherPreview { draftId: string; summary: Record<string, number>; teachers: TeacherPreviewRow[]; }
+export interface PartialApproval { id: string; requestNumber: string; studentName: string; course: string; paralelo: string; programadas: string[]; pendientes: string[]; }
 export interface TeacherRow { id: string; name: string; email: string | null; active: boolean; materias: number; hasAccount: boolean; manual?: boolean; lastLoginAt: string | null; }
 export interface TeacherAssignment { course: string; paralelo: string; subject: string; specialty?: string | null; manual?: boolean; }
 export interface TeacherDetail { id: string; name: string; email: string | null; active: boolean; hasAccount: boolean; manual: boolean;
@@ -110,6 +111,8 @@ export class SaApi {
   request(id: string) { return this.get<{ request: Dict & ReqRow; history: HistoryEvent[]; allowedCorrections: string[] }>(`/requests/${id}`); }
   staff() { return this.get<{ id: string; name: string; role: string }[]>('/requests/staff'); }
   deleteRequest(id: string, reason: string, confirm: string) { return this.post<{ deleted: boolean }>(`/requests/${id}/delete`, { reason, confirm }); }
+  partialApprovals() { return this.get<{ rows: PartialApproval[] }>('/requests/partial-approvals'); }
+  fixPartialApprovals(reason: string) { return this.post<{ corregidas: number }>('/requests/partial-approvals/fix', { reason }); }
   correct(id: string, expectedStatus: string, status: string, reason: string) {
     return this.post<Dict>(`/requests/${id}/correct-status`, { expectedStatus, status, reason });
   }

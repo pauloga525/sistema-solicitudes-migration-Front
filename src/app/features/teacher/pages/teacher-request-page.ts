@@ -24,7 +24,7 @@ import { fmtSchedule } from './teacher-format';
     } @else if (d(); as x) {
       <div class="page-head">
         <div><h1 class="tnum">{{ x.requestNumber }}</h1>
-          <p class="lede"><span class="key" [class]="'key k-' + x.requestStatus"><span class="sq" aria-hidden="true"></span>{{ status[x.requestStatus] ?? x.requestStatus }}</span>
+          <p class="lede"><span class="key" [class]="'key k-' + x.subjectStatus" [title]="'Estado de ' + x.subject"><span class="sq" aria-hidden="true"></span>{{ status[x.subjectStatus] ?? x.subjectStatus }}</span>
             · Evaluación de Mejora · recibida el {{ dt(x.submittedAt) }}</p></div>
         <div class="actions">
           <button type="button" class="btn btn-outline" (click)="openPdf('ver')" [disabled]="pdfBusy()">

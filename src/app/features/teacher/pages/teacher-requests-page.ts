@@ -17,7 +17,7 @@ import { fmtSchedule } from './teacher-format';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page-head"><div><h1>Solicitudes</h1>
-      <p class="lede">Estudiantes que pidieron rendir la evaluación de mejora en tus materias. El estado de la solicitud lo maneja la administración; tú marcas tu seguimiento.</p></div></div>
+      <p class="lede">Estudiantes que pidieron rendir la evaluación de mejora en tus materias. Cada materia tiene su propio estado: pasa a «Aprobado» cuando programas la evaluación. Puedes programar a todo un grupo de una vez.</p></div></div>
 
     <div class="stages tri" role="group" aria-label="Filtrar por seguimiento">
       @for (st of order; track st) {
@@ -58,36 +58,54 @@ import { fmtSchedule } from './teacher-format';
       @if (list.length) {
         <section class="section">
           <table class="dtable">
-            <caption class="sr-only">Solicitudes de evaluación de mejora en tus materias</caption>
+            <caption class="sr-only">Solicitudes de evaluación de mejora en tus materias, agrupadas por curso, paralelo y materia</caption>
             <thead><tr>
               <th class="ck"><input type="checkbox" class="cbox" aria-label="Seleccionar todas las que se pueden actualizar"
                 [checked]="allChecked()" [indeterminate]="someChecked()" (change)="toggleAll()" [disabled]="!selectable().length" /></th>
-              <th>Estudiante</th><th>Curso</th><th>Materia</th><th>Enviada</th><th>Solicitud</th><th>Tu seguimiento</th>
+              <th>Estudiante</th><th>Enviada</th><th>Estado de la materia</th><th>Tu seguimiento</th>
               <th><span class="sr-only">Acciones</span></th>
             </tr></thead>
-            <tbody>
-              @for (r of list; track r.id) {
-                <tr class="clickable" [class.closed]="closed(r)" [class.fresh]="r.isNew" (click)="openItem(r.id)">
-                  <td class="ck" (click)="$event.stopPropagation()">
-                    @if (!closed(r) && !final(r)) { <input type="checkbox" class="cbox" [checked]="selected().has(r.id)" (change)="toggle(r.id)" [attr.aria-label]="'Seleccionar ' + r.studentName" /> }
-                  </td>
-                  <td><a class="strong rowlink" [routerLink]="['/docente/solicitudes', r.id]" (click)="$event.stopPropagation()">{{ r.studentName }}</a>@if (r.isNew) { <span class="tag gold newtag">Nueva</span> }
-                    <span class="sub tnum">{{ r.requestNumber }}</span></td>
-                  <td class="opt nowrap">{{ short(r.course) }} {{ r.paralelo }}</td>
-                  <td class="opt">{{ r.subject }}</td>
-                  <td class="opt nowrap" [title]="dt(r.submittedAt)">{{ ago(r.submittedAt) }}</td>
-                  <td class="opt"><span class="mlabel">Solicitud: </span><span class="key" [class]="'key k-' + r.requestStatus"><span class="sq" aria-hidden="true"></span>{{ status[r.requestStatus] ?? r.requestStatus }}</span></td>
-                  <td class="opt"><span class="mlabel">Tu seguimiento: </span>
-                    @if (closed(r)) { <span class="key t-cerrada"><span class="sq" aria-hidden="true"></span>No requiere evaluación</span> }
-                    @else {
-                      <span class="key" [class]="'key t-' + r.track"><span class="sq" aria-hidden="true"></span>{{ labels[r.track] }}</span>
-                      @if (r.track === 'programada' && r.scheduledAt) { <span class="sub tnum">{{ schedule(r.scheduledAt) }}</span> }
+            @for (g of groups(); track g.key) {
+              <tbody>
+                <tr class="ghead">
+                  <td class="ck">
+                    @if (g.selectable.length) {
+                      <input type="checkbox" class="cbox" [checked]="groupChecked(g)" [indeterminate]="groupSome(g)" (change)="toggleGroup(g)"
+                             [attr.aria-label]="'Seleccionar todo ' + g.label" />
                     }
                   </td>
-                  <td class="act"><span class="material-symbols-outlined chev" aria-hidden="true">chevron_right</span></td>
+                  <td colspan="5">
+                    <div class="gbar">
+                      <span class="gtitle"><b>{{ g.subject }}</b> · {{ short(g.course) }} {{ g.paralelo }}</span>
+                      <span class="gcount muted tnum">{{ g.rows.length }} {{ g.rows.length === 1 ? 'estudiante' : 'estudiantes' }}@if (g.pending) { · {{ g.pending }} por atender }</span>
+                      @if (g.selectable.length > 1) {
+                        <button type="button" class="btn btn-outline btn-sm gbtn" (click)="openUpdate(g.selectable, 'programada', g.label)">
+                          <span class="material-symbols-outlined" aria-hidden="true">event</span>Programar a todo el grupo ({{ g.selectable.length }})</button>
+                      }
+                    </div>
+                  </td>
                 </tr>
-              }
-            </tbody>
+                @for (r of g.rows; track r.id) {
+                  <tr class="clickable" [class.closed]="closed(r)" [class.fresh]="r.isNew" (click)="openItem(r.id)">
+                    <td class="ck" (click)="$event.stopPropagation()">
+                      @if (!closed(r) && !final(r)) { <input type="checkbox" class="cbox" [checked]="selected().has(r.id)" (change)="toggle(r.id)" [attr.aria-label]="'Seleccionar ' + r.studentName" /> }
+                    </td>
+                    <td><a class="strong rowlink" [routerLink]="['/docente/solicitudes', r.id]" (click)="$event.stopPropagation()">{{ r.studentName }}</a>@if (r.isNew) { <span class="tag gold newtag">Nueva</span> }
+                      <span class="sub tnum">{{ r.requestNumber }}</span></td>
+                    <td class="opt nowrap" [title]="dt(r.submittedAt)">{{ ago(r.submittedAt) }}</td>
+                    <td class="opt"><span class="mlabel">Estado: </span><span class="key" [class]="'key k-' + r.subjectStatus"><span class="sq" aria-hidden="true"></span>{{ status[r.subjectStatus] ?? r.subjectStatus }}</span></td>
+                    <td class="opt"><span class="mlabel">Tu seguimiento: </span>
+                      @if (closed(r)) { <span class="key t-cerrada"><span class="sq" aria-hidden="true"></span>No requiere evaluación</span> }
+                      @else {
+                        <span class="key" [class]="'key t-' + r.track"><span class="sq" aria-hidden="true"></span>{{ labels[r.track] }}</span>
+                        @if (r.track === 'programada' && r.scheduledAt) { <span class="sub tnum">{{ schedule(r.scheduledAt) }}</span> }
+                      }
+                    </td>
+                    <td class="act"><span class="material-symbols-outlined chev" aria-hidden="true">chevron_right</span></td>
+                  </tr>
+                }
+              </tbody>
+            }
           </table>
         </section>
         <p class="count muted tnum">{{ list.length }} {{ list.length === 1 ? 'solicitud' : 'solicitudes' }}</p>
@@ -102,9 +120,10 @@ import { fmtSchedule } from './teacher-format';
       @if (editing(); as e) {
         <form method="dialog" (submit)="$event.preventDefault(); save()">
           <div class="dialog-head"><h2 id="upd-title" class="dtitle">
-            {{ e.ids.length === 1 ? 'Seguimiento de ' + (one()?.studentName ?? '') : 'Actualizar ' + e.ids.length + ' solicitudes' }}</h2></div>
+            {{ e.ids.length === 1 ? 'Seguimiento de ' + (one()?.studentName ?? '') : (e.group ? 'Programar ' + e.group : 'Actualizar ' + e.ids.length + ' solicitudes') }}</h2></div>
           <div class="dialog-body">
             @if (one(); as o) { <p class="ctx">{{ o.subject }} · {{ long(o.course) }} {{ o.paralelo }} · {{ o.requestNumber }}</p> }
+            @else if (e.ids.length > 1) { <p class="ctx">{{ e.ids.length }} estudiantes: la misma fecha, hora y nota para todos. Cada uno recibe su aviso.</p> }
             <fieldset class="opts"><legend class="field-label">Estado de tu seguimiento</legend>
               @for (st of bulkOrder; track st) {
                 <label class="opt-row" [class.on]="e.track === st">
@@ -157,6 +176,11 @@ import { fmtSchedule } from './teacher-format';
     tr.fresh td:first-child { box-shadow: inset 3px 0 0 var(--secondary-container); }
     .newtag { margin-left: 8px; vertical-align: 1px; }
     .count { margin: -6px 0 0; font: var(--label-md); }
+    tr.ghead td { background: var(--surface-container-low); border-top: 2px solid var(--outline-variant); padding-block: 8px; }
+    .gbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .gtitle { font: var(--label-lg); }
+    .gcount { font: var(--label-md); }
+    .gbtn { margin-left: auto; }
     .upd { width: min(520px, calc(100vw - 32px)); }
     .dtitle { font: var(--title-lg); margin: 0; }
     .ctx { margin: 0; color: var(--on-surface-variant); font: var(--body-md); }
@@ -210,7 +234,7 @@ export class TeacherRequestsPage {
   readonly subjects = signal<TeacherSubject[]>([]);
   readonly error = signal<string | null>(null);
   readonly selected = signal<Set<string>>(new Set());
-  readonly editing = signal<{ ids: string[]; track: TrackStatus; scheduledAt: string; note: string } | null>(null);
+  readonly editing = signal<{ ids: string[]; track: TrackStatus; scheduledAt: string; note: string; group?: string } | null>(null);
   readonly saving = signal(false);
   readonly saveError = signal<string | null>(null);
 
@@ -236,6 +260,32 @@ export class TeacherRequestsPage {
   readonly selectable = computed(() => (this.rows() ?? []).filter((r) => !this.closed(r) && !this.final(r)).map((r) => r.id));
   readonly allChecked = computed(() => this.selectable().length > 0 && this.selectable().every((id) => this.selected().has(id)));
   readonly someChecked = computed(() => !this.allChecked() && this.selectable().some((id) => this.selected().has(id)));
+  /** Grupos por curso, paralelo y materia (así el docente programa a todo un paralelo de una vez). */
+  readonly groups = computed(() => {
+    const map = new Map<string, Group>();
+    for (const r of this.rows() ?? []) {
+      const key = `${r.course}|${r.paralelo}|${r.subject}`;
+      let g = map.get(key);
+      if (!g) {
+        g = { key, course: r.course, paralelo: r.paralelo, subject: r.subject, label: `${r.subject} · ${this.short(r.course)} ${r.paralelo}`,
+              rows: [], selectable: [], pending: 0 };
+        map.set(key, g);
+      }
+      g.rows.push(r);
+      if (!this.closed(r) && !this.final(r)) g.selectable.push(r.id);
+      if (!this.closed(r) && r.track === 'por_atender') g.pending++;
+    }
+    const order = Object.keys(COURSE_LABELS_SHORT);
+    return [...map.values()].sort((a, b) => (order.indexOf(a.course) - order.indexOf(b.course))
+      || a.paralelo.localeCompare(b.paralelo) || a.subject.localeCompare(b.subject, 'es'));
+  });
+  groupChecked(g: Group) { return g.selectable.length > 0 && g.selectable.every((id) => this.selected().has(id)); }
+  groupSome(g: Group) { return !this.groupChecked(g) && g.selectable.some((id) => this.selected().has(id)); }
+  toggleGroup(g: Group) {
+    const on = this.groupChecked(g);
+    this.selected.update((s) => { const n = new Set(s); for (const id of g.selectable) { if (on) n.delete(id); else n.add(id); } return n; });
+  }
+
   readonly one = computed(() => {
     const e = this.editing();
     return e && e.ids.length === 1 ? (this.all() ?? []).find((r) => r.id === e.ids[0]) ?? null : null;
@@ -282,10 +332,10 @@ export class TeacherRequestsPage {
     this.selected.set(this.allChecked() ? new Set() : new Set(this.selectable()));
   }
 
-  openUpdate(ids: string[], track: TrackStatus) {
+  openUpdate(ids: string[], track: TrackStatus, group?: string) {
     const first = (this.all() ?? []).find((r) => r.id === ids[0]);
     this.saveError.set(null);
-    this.editing.set({ ids, track, scheduledAt: ids.length === 1 ? first?.scheduledAt ?? '' : '', note: ids.length === 1 ? first?.note ?? '' : '' });
+    this.editing.set({ ids, track, group, scheduledAt: ids.length === 1 ? first?.scheduledAt ?? '' : '', note: ids.length === 1 ? first?.note ?? '' : '' });
     queueMicrotask(() => this.dlg().nativeElement.showModal());
   }
   patch(p: Partial<{ track: TrackStatus; scheduledAt: string; note: string }>) {
@@ -313,6 +363,8 @@ export class TeacherRequestsPage {
     }
   }
 }
+
+interface Group { key: string; course: string; paralelo: string; subject: string; label: string; rows: TeacherItem[]; selectable: string[]; pending: number; }
 
 function fold(s: string): string {
   return s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
