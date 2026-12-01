@@ -75,8 +75,6 @@ function split(full: string | null | undefined): { first: string; last: string }
                   }</label>
                 <label class="field"><span class="field-label">Correo personal</span>
                   <input class="input" type="email" name="crmail" [(ngModel)]="rc.email" autocomplete="off" placeholder="nombre@gmail.com" /></label>
-                <label class="field"><span class="field-label">Celular</span>
-                  <input class="input tnum" name="crtel" [ngModel]="rc.phone" (ngModelChange)="rc.phone = digits($event)" inputmode="tel" maxlength="10" autocomplete="off" placeholder="09xxxxxxxx" /></label>
               </div>
             </div>
           }
@@ -360,7 +358,6 @@ export class ProfilePage {
       if (r.docType === 'cedula' ? !/^\d{10}$/.test(r.cedula) : !validateIdentity(r.cedula, r.docType)) {
         this.cErr.set(r.docType === 'pasaporte' ? 'Revisa el pasaporte del representante.' : 'La cédula del representante debe tener 10 dígitos.'); return; }
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r.email.trim())) { this.cErr.set('Revisa el correo del representante.'); return; }
-      if (!PHONE.test(r.phone)) { this.cErr.set('El celular debe empezar con 0 y tener 9 o 10 dígitos.'); return; }
     }
     this.sureOpen.set(true);
     queueMicrotask(() => this.sureDlg()?.nativeElement.showModal());
@@ -371,7 +368,7 @@ export class ProfilePage {
     this.busy.set(true);
     try {
       const rep = this.roster()?.hasRepresentative
-        ? { repDocType: this.rc.docType, repCedula: this.rc.cedula, repEmail: this.rc.email.trim(), repPhone: this.rc.phone } : {};
+        ? { repDocType: this.rc.docType, repCedula: this.rc.cedula, repEmail: this.rc.email.trim() } : {};
       await this.api.confirmProfile({ course: this.p.course, paralelo: this.p.paralelo, specialty: this.bach() ? this.p.specialty : null, ...rep });
       this.closeSure();
       this.toast.ok('Datos confirmados. Ya puedes enviar tus solicitudes.');
