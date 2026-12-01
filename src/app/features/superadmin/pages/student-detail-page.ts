@@ -57,7 +57,7 @@ const RELS = ['Madre', 'Padre', 'Abuelo/a', 'Tío/a', 'Hermano/a', 'Tutor legal'
                   <label class="field"><span class="field-label">Paralelo</span>
                     <select class="select" name="spa" [(ngModel)]="sEdit.paralelo">
                       <option value="">Elegir…</option>@for (pp of paralelosOf(sEdit.course, sEdit.specialty); track pp) { <option [value]="pp">{{ pp }}</option> }</select></label>
-                  <p class="field-hint wide">Las solicitudes ya enviadas conservan los datos con que se enviaron. Al guardar se pide el motivo y queda en la auditoría.</p>
+                  <p class="field-hint wide">El nombre corregido se actualiza también en sus solicitudes (lo ven los docentes y la administración); curso, paralelo y documento quedan como se enviaron. Al guardar se pide el motivo y queda en la auditoría.</p>
                   <div class="form-actions wide">
                     <button type="button" class="btn btn-text btn-sm" (click)="sEdit = null">Cancelar</button>
                     <button type="submit" class="btn btn-primary btn-sm" [disabled]="busy() || !sEdit.paralelo">Guardar cambios</button></div>
