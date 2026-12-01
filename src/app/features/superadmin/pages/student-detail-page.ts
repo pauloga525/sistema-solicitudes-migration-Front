@@ -70,7 +70,9 @@ const RELS = ['Madre', 'Padre', 'Abuelo/a', 'Tío/a', 'Hermano/a', 'Tutor legal'
                   
                   <dt>Estado</dt><dd>{{ p.completed ? 'Datos completos' : 'Le falta el representante principal' }}</dd>
                 </dl>
-              } @else { <p class="muted">Aún no llena sus datos personales.</p> }
+              } @else { <p class="muted">Aún no llena sus datos personales.</p>
+                <a class="btn btn-outline btn-sm" routerLink="/superadmin/estudiantes" [queryParams]="{ agregar: x.user.email }">
+                  <span class="material-symbols-outlined" aria-hidden="true">edit_note</span>Registrar sus datos y su representante</a> }
             </div>
           </section>
 

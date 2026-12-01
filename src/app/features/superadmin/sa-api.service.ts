@@ -22,6 +22,10 @@ export interface MailStatus {
   counts: Record<string, number>;
 }
 export type RosterSummary = Record<string, number>;
+export interface RosterStatus { activos: number; confirmados: number; cuentasFuera: number;
+  estados: { sin_ingreso: number; ingreso: number; registrado: number }; lastImport: { at: string; summary?: Record<string, number> } | null; }
+export interface RosterRow { names: string; email: string; cedula: string; docType: string; course: string | null; paralelo: string | null;
+  estado: 'sin_ingreso' | 'ingreso' | 'registrado'; estadoLabel: string; userId: string | null; statusAt: string | null; }
 export interface AccessRequest {
   id: string; email: string; name: string | null; status: 'pending' | 'granted' | 'dismissed'; attempts: number;
   firstSeenAt: string; lastSeenAt: string; grantedRole: string | null; resolvedAt: string | null;
@@ -97,6 +101,7 @@ export class SaApi {
 
   students(q: Dict) { return this.get<Page<Dict>>('/students', q); }
   student(id: string) { return this.get<Dict>(`/students/${id}`); }
+  createStudent(b: Dict) { return this.post<{ id: string; created: boolean; completed: boolean }>('/students', b); }
   editStudentProfile(id: string, b: Dict) { return this.patch<Dict>(`/students/${id}/profile`, b); }
   unlockStudent(id: string, reason: string, scope: string) { return this.post<Dict>(`/students/${id}/unlock`, { reason, scope }); }
   lockStudent(id: string) { return this.post<Dict>(`/students/${id}/lock`); }
@@ -147,7 +152,9 @@ export class SaApi {
   reopenError(id: string) { return this.post<Dict>(`/errors/${id}/reopen`); }
 
   settings() { return this.get<Dict>('/settings'); }
-  rosterStatus() { return this.get<{ activos: number; confirmados: number; lastImport: { at: string } | null }>('/roster'); }
+  rosterStatus() { return this.get<RosterStatus>('/roster'); }
+  rosterStudents(q: Dict) { return this.get<Page<RosterRow>>('/roster/students', q); }
+  rosterLink() { return this.post<{ cuentasVinculadas: number; registrados: number }>('/roster/link'); }
   rosterImport(file: File, dryRun: boolean) {
     const fd = new FormData();
     fd.append('archivo', file);
