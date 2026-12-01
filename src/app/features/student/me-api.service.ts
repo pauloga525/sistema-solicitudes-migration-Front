@@ -23,7 +23,7 @@ export class MeApi {
   profile() { return firstValueFrom(this.http.get<{ email: string; profile: Profile | null; representatives: Rep[]; relationships: string[]; locks: Locks;
     roster?: RosterData | null; rosterMissing?: boolean; manualAllowed?: boolean }>(`${this.b}/profile`)); }
   /** Confirma los datos de la base institucional eligiendo curso, paralelo y especialidad. */
-  confirmProfile(b: { course: string; paralelo: string; specialty: string | null; repDocType?: string; repCedula?: string; repEmail?: string; repPhone?: string }) {
+  confirmProfile(b: { course: string; paralelo: string; specialty: string | null; repDocType?: string; repCedula?: string; repEmail?: string; repPhone?: string; repPhoneAck?: boolean }) {
     return firstValueFrom(this.http.post<{ completed: boolean }>(`${this.b}/profile/confirm`, b));
   }
   saveProfile(p: Partial<Profile>) { return firstValueFrom(this.http.put<{ profile: Profile; representatives: Rep[]; locks: Locks }>(`${this.b}/profile`, p)); }
@@ -33,7 +33,7 @@ export class MeApi {
   requests() { return firstValueFrom(this.http.get<{ data: MyRequest[] }>(`${this.b}/requests`)); }
   /** Materias que cursa el estudiante (según curso/paralelo) y habilitadas para el trámite. */
   subjects(requestType = 'proceso_mejora') { return firstValueFrom(this.http.get<{ course: string; specialty: string | null; subjects: string[]; usedThisTrimester?: string[]; trimester?: string | null }>(`${this.b}/subjects`, { params: { requestType } })); }
-  quota() { return firstValueFrom(this.http.get<{ aporte: { name: string; trimestre: string; anio: string; endDate: string } | null; limite: number; consumido: number; disponible: number }>(`${this.b}/requests/quota`)); }
+  quota() { return firstValueFrom(this.http.get<{ aporte: { name: string; trimestre: string; anio: string; endDate: string } | null; limite: number; consumido: number; disponible: number; limitadoPorSolicitudes?: { max: number; scopeLabel: string } | null }>(`${this.b}/requests/quota`)); }
   /** Avisos del sistema (p. ej. el docente programó la evaluación). */
   notifications() { return firstValueFrom(this.http.get<StudentNotice[]>(`${this.b}/notifications`)); }
   readNotifications(ids: string[] | 'all') { return firstValueFrom(this.http.post<{ updated: number }>(`${this.b}/notifications/read`, { ids })); }

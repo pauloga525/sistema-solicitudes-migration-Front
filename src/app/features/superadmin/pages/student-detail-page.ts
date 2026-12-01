@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { COURSE_LABELS_LONG } from '../../../core/catalogs';
+import { COURSE_CODES, COURSE_LABELS_LONG, SPECIALTY_NAMES, isBach, paralelosFor } from '../../../core/catalogs';
 import { apiMessage } from '../../../core/utils/errors';
 import { normalizePassport, validateEcuadorianDni, validatePassport } from '../../../core/utils/validators';
 import { ConfirmService } from '../../../shared/ui/confirm.service';
@@ -33,9 +33,36 @@ const RELS = ['Madre', 'Padre', 'Abuelo/a', 'Tío/a', 'Hermano/a', 'Tutor legal'
         <div class="col">
           <section class="section">
             <header><h2>Datos personales</h2>
-              <span class="end">@if (x.profile?.padronMatch) { <span class="tag ok">En el padrón</span> } @else if (x.profile) { <span class="tag warn">No está en el padrón</span> }</span></header>
+              <span class="end">@if (x.profile?.padronMatch) { <span class="tag ok">En el padrón</span> } @else if (x.profile) { <span class="tag warn">No está en el padrón</span> }
+                @if (x.profile && !sEdit) { <button type="button" class="btn btn-text btn-sm" (click)="startStudentEdit(x.profile)">
+                  <span class="material-symbols-outlined" aria-hidden="true">edit</span>Editar</button> }</span></header>
             <div class="body">
-              @if (x.profile; as p) {
+              @if (sEdit && x.profile) {
+                <form class="eform" (submit)="$event.preventDefault(); saveStudent()">
+                  <label class="field"><span class="field-label">Nombres</span><input class="input" name="sfn" [(ngModel)]="sEdit.firstNames" maxlength="60" /></label>
+                  <label class="field"><span class="field-label">Apellidos</span><input class="input" name="sln" [(ngModel)]="sEdit.lastNames" maxlength="60" /></label>
+                  <label class="field"><span class="field-label">Documento</span>
+                    <select class="select" name="sdt" [(ngModel)]="sEdit.docType"><option value="cedula">Cédula</option><option value="pasaporte">Pasaporte</option></select></label>
+                  <label class="field"><span class="field-label">Número</span><input class="input tnum" name="sced" [(ngModel)]="sEdit.cedula" maxlength="20"
+                    [disabled]="hasRequests()" /></label>
+                  @if (hasRequests()) { <p class="field-hint wide">El documento no se puede cambiar: ya tiene solicitudes (quedan con el documento con que se enviaron).</p> }
+                  <label class="field"><span class="field-label">Curso</span>
+                    <select class="select" name="sc" [(ngModel)]="sEdit.course" (ngModelChange)="sEdit.paralelo = ''; sEdit.specialty = ''">
+                      @for (c of courseCodes; track c) { <option [value]="c">{{ course(c) }}</option> }</select></label>
+                  @if (isBach(sEdit.course)) {
+                    <label class="field"><span class="field-label">Especialidad</span>
+                      <select class="select" name="ssp" [(ngModel)]="sEdit.specialty" (ngModelChange)="sEdit.paralelo = ''">
+                        <option value="">Elegir…</option>@for (e of specialties; track e) { <option [value]="e">{{ e }}</option> }</select></label>
+                  }
+                  <label class="field"><span class="field-label">Paralelo</span>
+                    <select class="select" name="spa" [(ngModel)]="sEdit.paralelo">
+                      <option value="">Elegir…</option>@for (pp of paralelosOf(sEdit.course, sEdit.specialty); track pp) { <option [value]="pp">{{ pp }}</option> }</select></label>
+                  <p class="field-hint wide">Las solicitudes ya enviadas conservan los datos con que se enviaron. Al guardar se pide el motivo y queda en la auditoría.</p>
+                  <div class="form-actions wide">
+                    <button type="button" class="btn btn-text btn-sm" (click)="sEdit = null">Cancelar</button>
+                    <button type="submit" class="btn btn-primary btn-sm" [disabled]="busy() || !sEdit.paralelo">Guardar cambios</button></div>
+                </form>
+              } @else if (x.profile; as p) {
                 <dl class="kv">
                   <dt>Nombres</dt><dd>{{ p.names }}</dd><dt>{{ p.docType === 'pasaporte' ? 'Pasaporte' : 'Cédula' }}</dt><dd>{{ p.cedula }}</dd>
                   <dt>Curso</dt><dd>{{ course(p.course) }} {{ p.paralelo }}@if (p.specialty) { · {{ p.specialty }} }</dd>
@@ -98,8 +125,24 @@ const RELS = ['Madre', 'Padre', 'Abuelo/a', 'Tío/a', 'Hermano/a', 'Tutor legal'
                   <a class="strong" [routerLink]="['/superadmin/representantes', r.id]">{{ r.names }}</a>
                   @if (r.isPrimary) { <span class="tag gold">Principal</span> }
                 </div>
-                <p class="muted">{{ r.relationship }} · {{ r.cedula }} · {{ r.phone }}</p>
+                <p class="muted">{{ r.relationship }} · {{ r.docType === 'pasaporte' ? 'Pasaporte' : 'Cédula' }} {{ r.cedula }} · {{ r.phone || 'sin teléfono' }}@if (r.email) { · {{ r.email }} }</p>
+                @if (rEdit?.id === r.id) {
+                  <form class="eform" (submit)="$event.preventDefault(); saveRep()">
+                    <label class="field"><span class="field-label">Nombres</span><input class="input" name="rfn" [(ngModel)]="rEdit!.firstNames" maxlength="60" /></label>
+                    <label class="field"><span class="field-label">Apellidos</span><input class="input" name="rln" [(ngModel)]="rEdit!.lastNames" maxlength="60" /></label>
+                    <label class="field"><span class="field-label">Documento</span>
+                      <select class="select" name="rdt" [(ngModel)]="rEdit!.docType"><option value="cedula">Cédula</option><option value="pasaporte">Pasaporte</option></select></label>
+                    <label class="field"><span class="field-label">Número</span><input class="input tnum" name="rced" [(ngModel)]="rEdit!.cedula" maxlength="20" /></label>
+                    <label class="field"><span class="field-label">Teléfono</span><input class="input tnum" name="rph" [(ngModel)]="rEdit!.phone" maxlength="20" placeholder="09xxxxxxxx" /></label>
+                    <label class="field"><span class="field-label">Correo personal</span><input class="input" type="email" name="rem" [(ngModel)]="rEdit!.email" maxlength="254" /></label>
+                    <p class="field-hint wide">Si también representa a otro estudiante, el cambio se verá en todos. Al guardar se pide el motivo.</p>
+                    <div class="form-actions wide">
+                      <button type="button" class="btn btn-text btn-sm" (click)="rEdit = null">Cancelar</button>
+                      <button type="submit" class="btn btn-primary btn-sm" [disabled]="busy()">Guardar cambios</button></div>
+                  </form>
+                }
                 <div class="rep-act">
+                  @if (rEdit?.id !== r.id) { <button type="button" class="btn btn-text btn-sm" (click)="startRepEdit(r)" [disabled]="busy()">Editar datos</button> }
                   @if (!r.isPrimary) { <button type="button" class="btn btn-text btn-sm" (click)="primary(r.linkId)" [disabled]="busy()">Hacer principal</button> }
                   <button type="button" class="btn btn-text btn-sm danger" (click)="unlink(r)" [disabled]="busy()">Desvincular</button>
                 </div>
@@ -155,6 +198,9 @@ const RELS = ['Madre', 'Padre', 'Abuelo/a', 'Tío/a', 'Hermano/a', 'Tutor legal'
     } @else if (!error()) { <app-skeleton-rows [rows]="8" [cols]="3" /> }
   `,
   styles: `
+    .eform { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 6px; }
+    .eform .wide { grid-column: 1 / -1; } .eform .field-hint { margin: 0; }
+    .eform .form-actions { display: flex; gap: 8px; justify-content: flex-end; }
     .back { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; font: var(--label-lg); width: fit-content; }
     .col { display: grid; gap: 16px; }
     .reps { display: grid; gap: 10px; }
@@ -194,6 +240,61 @@ export class StudentDetailPage {
   anyUnlocked(x: any) { return !!x.profile && (!x.locks.student || !x.locks.representative); }
 
   constructor() { queueMicrotask(() => void this.load()); }
+
+  // ── corrección de datos (SUPERADMIN) ──
+  readonly courseCodes = COURSE_CODES;
+  readonly specialties = SPECIALTY_NAMES;
+  readonly isBach = isBach;
+  sEdit: { firstNames: string; lastNames: string; docType: string; cedula: string; course: string; paralelo: string; specialty: string } | null = null;
+  rEdit: { id: string; firstNames: string; lastNames: string; docType: string; cedula: string; phone: string; email: string } | null = null;
+  paralelosOf(c: string, sp: string) { return c ? paralelosFor(c, isBach(c) ? sp || null : null) : []; }
+  hasRequests() { return Object.values(this.d()?.requestsByStatus ?? {}).some((n) => Number(n) > 0); }
+  startStudentEdit(p: any) {
+    this.sEdit = { firstNames: p.firstNames ?? '', lastNames: p.lastNames ?? '', docType: p.docType ?? 'cedula', cedula: p.cedula ?? '',
+                   course: p.course ?? '', paralelo: p.paralelo ?? '', specialty: p.specialty ?? '' };
+  }
+  async saveStudent() {
+    const e = this.sEdit;
+    if (!e) return;
+    const reason = await this.confirm.ask({ title: 'Corregir datos del estudiante', confirmLabel: 'Guardar cambios', tone: 'primary', reasonMin: 10,
+      reasonLabel: 'Motivo de la corrección', risk: 'Se cambian los datos del estudiante. Las solicitudes ya enviadas no cambian. Queda registrado a tu nombre.' });
+    if (reason === null) return;
+    this.busy.set(true);
+    try {
+      await this.api.editStudentProfile(this.id(), { firstNames: e.firstNames.trim(), lastNames: e.lastNames.trim(), docType: e.docType,
+        cedula: e.cedula.trim(), course: e.course, paralelo: e.paralelo, specialty: isBach(e.course) ? e.specialty || null : null, reason });
+      this.sEdit = null;
+      this.toast.ok('Datos del estudiante corregidos');
+      await this.load();
+    } catch (err) { this.toast.error(apiMessage(err)); } finally { this.busy.set(false); }
+  }
+  startRepEdit(r: any) {
+    this.rEdit = { id: r.id, firstNames: r.firstNames ?? '', lastNames: r.lastNames ?? '', docType: r.docType ?? 'cedula',
+                   cedula: r.cedula ?? '', phone: r.phone ?? '', email: r.email ?? '' };
+    if (!this.rEdit.firstNames && !this.rEdit.lastNames && r.names) {  // datos antiguos con el nombre en un solo campo
+      const w = String(r.names).split(' ');
+      this.rEdit.firstNames = w.slice(0, Math.max(1, w.length - 2)).join(' ');
+      this.rEdit.lastNames = w.slice(Math.max(1, w.length - 2)).join(' ');
+    }
+  }
+  async saveRep() {
+    const e = this.rEdit;
+    if (!e) return;
+    const reason = await this.confirm.ask({ title: 'Corregir datos del representante', confirmLabel: 'Guardar cambios', tone: 'primary', reasonMin: 10,
+      reasonLabel: 'Motivo de la corrección', risk: 'Se cambian los datos del representante para todos los estudiantes vinculados a él. Las solicitudes ya enviadas no cambian. Queda registrado a tu nombre.' });
+    if (reason === null) return;
+    this.busy.set(true);
+    try {
+      const b: Record<string, unknown> = { firstNames: e.firstNames.trim(), lastNames: e.lastNames.trim(), docType: e.docType,
+        cedula: e.cedula.trim(), reason };
+      if (e.phone.trim()) b['phone'] = e.phone.trim();
+      b['email'] = e.email.trim();
+      await this.api.editRep(e.id, b);
+      this.rEdit = null;
+      this.toast.ok('Datos del representante corregidos');
+      await this.load();
+    } catch (err) { this.toast.error(apiMessage(err)); } finally { this.busy.set(false); }
+  }
   course(c: string) { return COURSE_LABELS_LONG[c] ?? c; }
   statusKeys(o: Record<string, number>) { return Object.keys(o ?? {}); }
 

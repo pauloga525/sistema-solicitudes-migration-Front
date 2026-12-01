@@ -75,6 +75,9 @@ function split(full: string | null | undefined): { first: string; last: string }
                   }</label>
                 <label class="field"><span class="field-label">Correo personal</span>
                   <input class="input" type="email" name="crmail" [(ngModel)]="rc.email" autocomplete="off" placeholder="nombre@gmail.com" /></label>
+                <label class="field"><span class="field-label">Celular o teléfono</span>
+                  <input class="input tnum" name="crtel" [ngModel]="rc.phone" (ngModelChange)="rc.phone = phoneChars($event)" inputmode="tel" maxlength="20" autocomplete="off" placeholder="09xxxxxxxx" aria-describedby="crtel-hint" />
+                  <span class="field-hint" id="crtel-hint">Uno de los números que dejó registrados en la institución.</span></label>
               </div>
             </div>
           }
@@ -268,6 +271,7 @@ function split(full: string | null | undefined): { first: string; last: string }
     .confirm .card h3 { font: var(--title-md); margin: 0 0 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .repbox { border: 1px solid var(--outline-variant); border-radius: 12px; padding: 14px; display: grid; gap: 10px; }
     .repbox h3 { margin: 0; font: var(--title-md); } .repbox p { margin: 0; }
+    .repbox .pick { align-items: start; }
     .confirm .card { max-width: 520px; }
     .confirm .pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
     .warn-big { display: flex; gap: 12px; align-items: flex-start; padding: 16px 18px; border-radius: 12px; background: #fff3cd; border: 2px solid #e0a100; color: #4a3500; font: var(--body-md); }
@@ -358,17 +362,20 @@ export class ProfilePage {
       if (r.docType === 'cedula' ? !/^\d{10}$/.test(r.cedula) : !validateIdentity(r.cedula, r.docType)) {
         this.cErr.set(r.docType === 'pasaporte' ? 'Revisa el pasaporte del representante.' : 'La cédula del representante debe tener 10 dígitos.'); return; }
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r.email.trim())) { this.cErr.set('Revisa el correo del representante.'); return; }
+      const nd = r.phone.replace(/\D/g, '').length;
+      if (nd < 7 || nd > 15) { this.cErr.set('Escribe el teléfono del representante (entre 7 y 15 dígitos).'); return; }
     }
     this.sureOpen.set(true);
     queueMicrotask(() => this.sureDlg()?.nativeElement.showModal());
   }
   closeSure() { this.sureDlg()?.nativeElement.close(); }
-  async doConfirm() {
+  async doConfirm(phoneAck = false) {
     if (this.busy()) return; // evita el doble envío (doble toque en celulares)
     this.busy.set(true);
     try {
       const rep = this.roster()?.hasRepresentative
-        ? { repDocType: this.rc.docType, repCedula: this.rc.cedula, repEmail: this.rc.email.trim() } : {};
+        ? { repDocType: this.rc.docType, repCedula: this.rc.cedula, repEmail: this.rc.email.trim(), repPhone: this.rc.phone.trim(),
+            ...(phoneAck ? { repPhoneAck: true } : {}) } : {};
       await this.api.confirmProfile({ course: this.p.course, paralelo: this.p.paralelo, specialty: this.bach() ? this.p.specialty : null, ...rep });
       this.closeSure();
       this.toast.ok('Datos confirmados. Ya puedes enviar tus solicitudes.');
@@ -382,6 +389,14 @@ export class ProfilePage {
         // Ya estaban guardados (otra pestaña o un intento anterior): se muestran en lugar de quedarse en el error.
         this.roster.set(null); this.loading.set(true); await this.load(); return;
       }
+      if ((e as { error?: { code?: string } })?.error?.code === 'REP_PHONE_DIFFERENT') {
+        // El teléfono no es ninguno de los registrados: se avisa y el estudiante decide si continúa con ese número.
+        this.busy.set(false);
+        const ok = await this.confirm.ask({ title: 'El teléfono no coincide', tone: 'primary', confirmLabel: 'Continuar con este número',
+          risk: `El teléfono ${this.rc.phone.trim()} no corresponde con el registrado en la institución. Si es correcto (por ejemplo, un número nuevo de tu representante), puedes continuar; si no, cancela y corrígelo.` });
+        if (ok !== null) await this.doConfirm(true);
+        return;
+      }
       this.cErr.set(apiMessage(e, 'No se pudieron confirmar tus datos.'));
     }
     finally { this.busy.set(false); }
@@ -392,6 +407,8 @@ export class ProfilePage {
   }
 
   digits(v: string) { return (v ?? '').replace(/\D/g, '').slice(0, 10); }
+  /** Números nacionales o del exterior: dígitos, espacios y un + inicial. */
+  phoneChars(v: string) { return (v ?? '').replace(/[^\d+ ]/g, '').replace(/(?!^)\+/g, '').slice(0, 20); }
 
   setCourse(c: string) {
     this.p.course = c;

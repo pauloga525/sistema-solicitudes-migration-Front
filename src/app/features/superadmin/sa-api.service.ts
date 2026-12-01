@@ -97,6 +97,7 @@ export class SaApi {
 
   students(q: Dict) { return this.get<Page<Dict>>('/students', q); }
   student(id: string) { return this.get<Dict>(`/students/${id}`); }
+  editStudentProfile(id: string, b: Dict) { return this.patch<Dict>(`/students/${id}/profile`, b); }
   unlockStudent(id: string, reason: string, scope: string) { return this.post<Dict>(`/students/${id}/unlock`, { reason, scope }); }
   lockStudent(id: string) { return this.post<Dict>(`/students/${id}/lock`); }
   reps(q: Dict) { return this.get<Page<Dict>>('/representatives', q); }
@@ -128,6 +129,8 @@ export class SaApi {
   bulkDeadlines(b: Dict) { return this.post<Dict[]>('/deadlines/bulk', b); }
   toggleDeadline(id: string) { return this.post<Dict[]>(`/deadlines/${id}/toggle`); }
   limits() { return this.get<Dict>('/limits'); }
+  quotas() { return this.get<any>('/quotas'); }
+  putQuotas(b: Dict) { return this.put<any>('/quotas', b); }
   putLimit(b: Dict) { return this.put<Dict>('/limits', b); }
   previewLimit(b: Dict) { return this.post<Dict>('/limits/preview', b); }
   exceptions() { return this.get<Dict[]>('/limit-exceptions'); }

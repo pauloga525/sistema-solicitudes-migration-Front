@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { apiMessage } from '../../../core/utils/errors';
 import { fmtDate } from '../../../shared/ui/format';
 import { SkeletonRows } from '../../../shared/ui/states';
+import { ConfirmService } from '../../../shared/ui/confirm.service';
 import { ToastService } from '../../../shared/ui/toast.service';
 import { SaApi } from '../sa-api.service';
 
@@ -34,12 +35,17 @@ import { SaApi } from '../sa-api.service';
             </tbody>
           </table>
         </section>
-        <section class="section"><header><h2>Datos de contacto</h2></header>
+        <section class="section"><header><h2>Datos del representante</h2></header>
           <form class="body form-grid one" (submit)="$event.preventDefault(); save()">
-            <label class="field"><span class="field-label">Nombres</span><input class="input" name="n" [(ngModel)]="e.names" /></label>
-            <label class="field"><span class="field-label">Teléfono</span><input class="input" name="p" [(ngModel)]="e.phone" maxlength="10" /></label>
+            <label class="field"><span class="field-label">Nombres</span><input class="input" name="fn" [(ngModel)]="e.firstNames" maxlength="60" /></label>
+            <label class="field"><span class="field-label">Apellidos</span><input class="input" name="ln" [(ngModel)]="e.lastNames" maxlength="60" /></label>
+            <label class="field"><span class="field-label">Documento</span>
+              <select class="select" name="dt" [(ngModel)]="e.docType"><option value="cedula">Cédula</option><option value="pasaporte">Pasaporte</option></select></label>
+            <label class="field"><span class="field-label">Número</span><input class="input tnum" name="ced" [(ngModel)]="e.cedula" maxlength="20" /></label>
+            <label class="field"><span class="field-label">Teléfono</span><input class="input tnum" name="p" [(ngModel)]="e.phone" maxlength="20" placeholder="09xxxxxxxx" /></label>
             <label class="field"><span class="field-label">Correo</span><input class="input" name="m" type="email" [(ngModel)]="e.email" /></label>
             <label class="check"><input type="checkbox" name="a" [(ngModel)]="e.isActive" /> Representante activo</label>
+            <p class="field-hint">El cambio se ve en todos los estudiantes a su cargo. Las solicitudes ya enviadas no cambian. Al guardar se pide el motivo.</p>
             <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit" [disabled]="busy()">Guardar</button></div>
           </form>
         </section>
@@ -57,20 +63,32 @@ export class RepDetailPage {
   readonly error = signal<string | null>(null);
   readonly busy = signal(false);
   readonly date = fmtDate;
-  e = { names: '', phone: '', email: '', isActive: true };
+  private readonly confirm = inject(ConfirmService);
+  e = { firstNames: '', lastNames: '', docType: 'cedula', cedula: '', phone: '', email: '', isActive: true };
   constructor() { queueMicrotask(() => void this.load()); }
   async load() {
     try {
       const x: any = await this.api.rep(this.id());
       this.d.set(x);
-      this.e = { names: x.names ?? '', phone: x.phone ?? '', email: x.email ?? '', isActive: x.isActive };
+      let first = x.firstNames ?? '', last = x.lastNames ?? '';
+      if (!first && !last && x.names) {  // datos antiguos con el nombre en un solo campo
+        const w = String(x.names).split(' ');
+        first = w.slice(0, Math.max(1, w.length - 2)).join(' ');
+        last = w.slice(Math.max(1, w.length - 2)).join(' ');
+      }
+      this.e = { firstNames: first, lastNames: last, docType: x.docType ?? 'cedula', cedula: x.cedula ?? '', phone: x.phone ?? '',
+                 email: x.email ?? '', isActive: x.isActive };
     } catch (err) { this.error.set(apiMessage(err, 'No pudimos cargar la ficha.')); }
   }
   async save() {
+    const reason = await this.confirm.ask({ title: 'Corregir datos del representante', confirmLabel: 'Guardar', tone: 'primary', reasonMin: 10,
+      reasonLabel: 'Motivo de la corrección', risk: 'Se cambian los datos del representante para todos los estudiantes a su cargo. Las solicitudes ya enviadas no cambian. Queda registrado a tu nombre.' });
+    if (reason === null) return;
     this.busy.set(true);
     try {
-      const b: Record<string, unknown> = { names: this.e.names.trim(), phone: this.e.phone.trim(), isActive: this.e.isActive };
-      if (this.e.email.trim()) b['email'] = this.e.email.trim();
+      const b: Record<string, unknown> = { firstNames: this.e.firstNames.trim(), lastNames: this.e.lastNames.trim(), docType: this.e.docType,
+        cedula: this.e.cedula.trim(), email: this.e.email.trim(), isActive: this.e.isActive, reason };
+      if (this.e.phone.trim()) b['phone'] = this.e.phone.trim();
       await this.api.editRep(this.id(), b);
       this.toast.ok('Datos guardados');
       await this.load();

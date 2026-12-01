@@ -10,6 +10,10 @@ import { Dict, Period, SaApi } from '../sa-api.service';
 
 const RT = 'proceso_mejora';
 
+interface QuotaGroup { key: string; label: string; range: string; materias: number; solicitudes: number;
+  default: { materias: number; solicitudes: number }; uso: { estudiantes: number; sinMaterias: number; sinSolicitudes: number }; }
+interface QuotaData { groups: QuotaGroup[]; aporte: { trimestre: string; aporte: string } | null; updatedAt: string | null; }
+
 @Component({
   selector: 'app-sa-limits',
   imports: [FormsModule, RouterLink, EmptyState, SkeletonRows],
@@ -73,28 +77,64 @@ const RT = 'proceso_mejora';
         </div>
       }
       @case ('limites') {
-        <div class="split">
-          <section class="section"><header><h2>Límites vigentes</h2></header>
+        <section class="section">
+          <header><h2>Cupo por nivel</h2>@if (quotas()?.aporte; as a) { <span class="end muted">Aporte vigente: {{ a.trimestre }} · {{ a.aporte }}</span> }</header>
+          <div class="body qbody">
+            <div class="qhelp">
+              <p><b>Materias por aporte:</b> cuántas materias puede pedir un estudiante en total durante el aporte.</p>
+              <p><b>Solicitudes por aporte:</b> cuántas veces puede enviar una solicitud (cada envío lleva una o varias materias). No puede ser mayor que las materias.</p>
+            </div>
+            @if (quotas(); as q) {
+              <form class="qgrid" (submit)="$event.preventDefault(); saveQuotas()">
+                @for (g of q.groups; track g.key) {
+                  <fieldset class="qcard" [attr.aria-labelledby]="'qh-' + g.key">
+                    <div class="qhead" [id]="'qh-' + g.key"><span class="qtitle">{{ g.label }}</span><span class="qrange">{{ g.range }}</span></div>
+                    <label class="field"><span class="field-label">Materias por aporte</span>
+                      <input class="input tnum" type="number" min="1" max="20" [name]="'m-' + g.key" [(ngModel)]="qf[g.key].materias" /></label>
+                    <label class="field"><span class="field-label">Solicitudes por aporte</span>
+                      <input class="input tnum" type="number" min="1" max="20" [name]="'s-' + g.key" [(ngModel)]="qf[g.key].solicitudes"
+                             [class.invalid]="qf[g.key].solicitudes > qf[g.key].materias" /></label>
+                    @if (qf[g.key].solicitudes > qf[g.key].materias) { <p class="qerr">No puede ser mayor que las materias.</p> }
+                    <p class="quso muted">
+                      @if (q.aporte) {
+                        En este aporte: <b class="tnum">{{ g.uso.estudiantes }}</b> {{ g.uso.estudiantes === 1 ? 'estudiante envió' : 'estudiantes enviaron' }}
+                        · <b class="tnum">{{ g.uso.sinMaterias }}</b> ya usaron todas sus materias
+                        · <b class="tnum">{{ g.uso.sinSolicitudes }}</b> todas sus solicitudes.
+                      } @else { No hay un aporte vigente. }
+                      @if (g.materias !== g.default.materias || g.solicitudes !== g.default.solicitudes) { <br />Valor original: {{ g.default.materias }} materias y {{ g.default.solicitudes }} solicitudes. }
+                    </p>
+                  </fieldset>
+                }
+                <div class="qactions">
+                  @if (quotaChanged()) { <span class="muted">Hay cambios sin guardar.</span> }
+                  <button type="button" class="btn btn-text btn-sm" [disabled]="busy() || !quotaChanged()" (click)="resetQuotaForm()">Deshacer</button>
+                  <button type="submit" class="btn btn-primary" [disabled]="busy() || !quotaChanged() || quotaInvalid()">Guardar cupo</button>
+                </div>
+              </form>
+            } @else { <app-skeleton-rows [rows]="3" [cols]="3" /> }
+          </div>
+        </section>
+
+        <details class="section extra">
+          <summary><h2>Límites adicionales por día o por semana (opcional)</h2></summary>
+          <div class="split">
             <div class="body">
               @if (limits(); as l) {
-                <p class="muted">{{ l['subjectQuota']?.note }}</p>
                 <table class="dtable">
                   <thead><tr><th>Ventana</th><th class="num">Máximo de solicitudes</th><th>Estado</th></tr></thead>
                   <tbody>
                     @for (x of l['limits']; track x.id) {
                       <tr><td>{{ x.scopeLabel }}</td><td class="num">{{ x.maxRequests }}</td><td>@if (x.isActive) { <span class="tag ok">Activo</span> } @else { <span class="tag">Inactivo</span> }</td></tr>
-                    } @empty { <tr><td colspan="3" class="muted">Sin límite por número de solicitudes; solo rige el cupo de materias.</td></tr> }
+                    } @empty { <tr><td colspan="3" class="muted">Ninguno. Solo rige el cupo por nivel.</td></tr> }
                   </tbody>
                 </table>
-              } @else { <app-skeleton-rows [rows]="3" [cols]="3" /> }
+              } @else { <app-skeleton-rows [rows]="2" [cols]="3" /> }
             </div>
-          </section>
-          <section class="section"><header><h2>Configurar límite</h2></header>
             <form class="body form-grid one" (submit)="$event.preventDefault(); saveLimit()">
               <label class="field"><span class="field-label">Ventana</span>
                 <select class="select" name="scope" [(ngModel)]="lim.scope" (ngModelChange)="preview.set(null)">
-                  <option value="aporte">Por aporte (periodo)</option><option value="week">Por semana</option><option value="day">Por día</option></select></label>
-              <label class="field"><span class="field-label">Máximo por estudiante</span>
+                  <option value="week">Por semana</option><option value="day">Por día</option></select></label>
+              <label class="field"><span class="field-label">Máximo de solicitudes por estudiante</span>
                 <input class="input" type="number" min="1" max="100" name="max" [(ngModel)]="lim.maxRequests" (ngModelChange)="preview.set(null)" /></label>
               <label class="check"><input type="checkbox" name="act" [(ngModel)]="lim.isActive" /> Límite activo</label>
               <button type="button" class="btn btn-outline btn-sm" (click)="doPreview()" [disabled]="busy()">Ver a quién afecta</button>
@@ -103,13 +143,13 @@ const RT = 'proceso_mejora';
                   <span class="material-symbols-outlined" aria-hidden="true">group</span>
                   <span>@if (p['note']) { {{ p['note'] }} } @else {
                     En la ventana actual, {{ p['students'] }} estudiantes ya enviaron solicitudes: <strong>{{ p['over'] }}</strong> quedarían por encima del límite,
-                    <strong>{{ p['atLimit'] }}</strong> justo en el límite y {{ p['below'] }} por debajo. Los que superan no pierden lo enviado; solo no podrán enviar más. }</span>
+                    <strong>{{ p['atLimit'] }}</strong> justo en el límite y {{ p['below'] }} por debajo. }</span>
                 </div>
               }
               <div class="form-actions"><button type="submit" class="btn btn-primary btn-sm" [disabled]="busy() || !preview()">Guardar límite</button></div>
             </form>
-          </section>
-        </div>
+          </div>
+        </details>
       }
       @case ('excepciones') {
         <div class="split">
@@ -129,7 +169,7 @@ const RT = 'proceso_mejora';
                     }
                   </tbody>
                 </table>
-              } @else { <app-empty icon="approval" title="Sin excepciones" text="Una excepción permite a un estudiante enviar más solicitudes de las que permite el límite en un periodo." /> }
+              } @else { <app-empty icon="approval" title="Sin excepciones" text="Una excepción permite a un estudiante pedir más materias y enviar más solicitudes de las que permite su nivel en un aporte." /> }
             } @else { <app-skeleton-rows [cols]="4" /> }
           </section>
           <section class="section"><header><h2>Nueva excepción</h2></header>
@@ -155,6 +195,20 @@ const RT = 'proceso_mejora';
     }
   `,
   styles: `
+    .qbody { display: grid; gap: 14px; }
+    .qhelp { display: grid; gap: 4px; padding: 10px 14px; border-radius: 10px; background: var(--surface-container-low); }
+    .qhelp p { margin: 0; font: var(--body-md); }
+    .qgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+    .qcard { border: 1px solid var(--outline-variant); border-radius: 12px; padding: 14px; margin: 0; display: grid; gap: 10px; min-width: 0; }
+    .qhead { display: grid; gap: 2px; padding-bottom: 8px; border-bottom: 1px solid var(--surface-container-high); }
+    .qtitle { font: var(--title-md); } .qrange { color: var(--on-surface-variant); font: var(--label-md); }
+    .qcard .input.invalid { border-color: var(--error); }
+    .qerr { margin: -4px 0 0; color: var(--error); font: var(--label-md); }
+    .quso { margin: 0; font-size: 0.8125rem; line-height: 1.45; }
+    .qactions { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
+    details.extra { margin-top: 16px; }
+    details.extra > summary { cursor: pointer; padding: 14px 18px; list-style: revert; }
+    details.extra > summary h2 { display: inline; font: var(--title-sm, var(--title-md)); }
     .col { display: grid; gap: 16px; align-content: start; }
     .one { grid-template-columns: 1fr; }
     .row { display: flex; gap: 8px; align-items: flex-end; } .row > * { flex: 1; }
@@ -168,7 +222,7 @@ export class LimitsPage {
   private readonly confirm = inject(ConfirmService);
   private readonly toast = inject(ToastService);
   readonly excepcion = input<string>();
-  readonly tabs = [{ k: 'plazos', label: 'Ventanas de envío' }, { k: 'limites', label: 'Límites' }, { k: 'excepciones', label: 'Excepciones' }];
+  readonly tabs = [{ k: 'plazos', label: 'Ventanas de envío' }, { k: 'limites', label: 'Cupo por nivel' }, { k: 'excepciones', label: 'Excepciones' }];
   readonly tab = signal('plazos');
   readonly periods = signal<Period[]>([]);
   readonly deadlines = signal<Dict[] | null>(null);
@@ -181,7 +235,28 @@ export class LimitsPage {
   readonly dt = (v: unknown) => fmtDateTime(v as string);
   dl = { periodKey: '', opensAt: '', closesAt: '' };
   openHour = '00:00'; closeHour = '23:59';
-  lim = { scope: 'aporte', maxRequests: 2, isActive: true };
+  lim = { scope: 'week', maxRequests: 2, isActive: true };
+  // cupo por nivel
+  readonly quotas = signal<QuotaData | null>(null);
+  qf: Record<string, { materias: number; solicitudes: number }> = {};
+  resetQuotaForm() {
+    const q = this.quotas();
+    this.qf = Object.fromEntries((q?.groups ?? []).map((g) => [g.key, { materias: g.materias, solicitudes: g.solicitudes }]));
+  }
+  quotaChanged() { return (this.quotas()?.groups ?? []).some((g) => this.qf[g.key] && (Number(this.qf[g.key].materias) !== g.materias || Number(this.qf[g.key].solicitudes) !== g.solicitudes)); }
+  quotaInvalid() {
+    return Object.values(this.qf).some((v) => !(v.materias >= 1 && v.materias <= 20 && v.solicitudes >= 1 && v.solicitudes <= 20) || Number(v.solicitudes) > Number(v.materias));
+  }
+  async saveQuotas() {
+    const q = this.quotas();
+    if (!q || this.quotaInvalid()) return;
+    const lines = q.groups.map((g) => `${g.label}: ${this.qf[g.key].materias} materias y ${this.qf[g.key].solicitudes} solicitudes`).join(' · ');
+    const r = await this.confirm.ask({ title: 'Guardar cupo por nivel', confirmLabel: 'Guardar', tone: 'primary',
+      risk: `${lines}. Rige desde el siguiente envío; lo ya enviado no cambia.` });
+    if (r === null) return;
+    const body = Object.fromEntries(q.groups.map((g) => [g.key, { materias: Number(this.qf[g.key].materias), solicitudes: Number(this.qf[g.key].solicitudes) }]));
+    await this.run(() => this.api.putQuotas(body), 'Cupo guardado');
+  }
   ex = { studentUserId: '', periodKey: '', extra: 1, reason: '' };
   sq = '';
 
@@ -199,7 +274,8 @@ export class LimitsPage {
   }
 
   async reload() {
-    const [d, l, e] = await Promise.allSettled([this.api.deadlines(), this.api.limits(), this.api.exceptions()]);
+    const [d, l, e, q] = await Promise.allSettled([this.api.deadlines(), this.api.limits(), this.api.exceptions(), this.api.quotas()]);
+    if (q.status === 'fulfilled') { this.quotas.set(q.value); this.resetQuotaForm(); }
     if (d.status === 'fulfilled') this.deadlines.set(d.value);
     if (l.status === 'fulfilled') this.limits.set(l.value);
     if (e.status === 'fulfilled') this.exceptions.set(e.value);

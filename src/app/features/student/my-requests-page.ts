@@ -41,7 +41,9 @@ import { Evaluation, MeApi, MyRequest, StudentNotice } from './me-api.service';
             @for (i of slots(q.limite); track i) { <span [class.used]="i < q.consumido"></span> }
           </div>
           <div class="right"><strong class="tnum">{{ q.disponible }}</strong><span class="muted">materias disponibles de {{ q.limite }}</span>
-            @if (q.disponible === 0) { <span class="muted">Ya usaste las {{ q.limite }} materias de este aporte.</span> }</div>
+            @if (q.limitadoPorSolicitudes; as l) {
+              <span class="muted">La institución permite {{ l.max }} solicitudes {{ l.scopeLabel }}.</span>
+            } @else if (q.disponible === 0) { <span class="muted">Ya usaste las {{ q.limite }} materias de este aporte.</span> }</div>
         </section>
       } @else {
         <p class="alert alert-info"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span>No hay un periodo de solicitudes abierto en este momento.</p>
