@@ -10,8 +10,8 @@
 } @else if (aporteActivo() === false) {
   <main class="page narrow blocked">
     <span class="blocked-icon"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span></span>
-    <h1>No hay un periodo de aportes activo</h1>
-    <p>Actualmente no hay un periodo de evaluación de mejora habilitado. Vuelve a intentarlo cuando la institución abra el siguiente aporte.</p>
+    <h1>El envío de solicitudes no está disponible</h1>
+    <p>La institución todavía no abrió el periodo para enviar solicitudes. Vuelve a intentarlo en las fechas que indique.</p>
     <button type="button" class="btn btn-primary" (click)="goHome()">Volver al inicio</button>
   </main>
 } @else {
@@ -132,7 +132,7 @@
           <p class="subjects-title" id="subjects-label">Asignaturas para Mejora:</p>
           @if (cupoInfo(); as c) {
             <p class="cupo tnum" [class.over]="cupoExcedido()" aria-live="polite">
-              Cupo de este aporte: {{ c.consumido }} de {{ c.limite }} materias ya solicitadas — quedan {{ c.disponible }} disponibles.@if (cupoExcedido()) { Las materias seleccionadas superan el cupo disponible.}
+              Cupo de este periodo: {{ c.consumido }} de {{ c.limite }} materias ya solicitadas — quedan {{ c.disponible }} disponibles.@if (cupoExcedido()) { Las materias seleccionadas superan el cupo disponible.}
             </p>
           }
         </div>

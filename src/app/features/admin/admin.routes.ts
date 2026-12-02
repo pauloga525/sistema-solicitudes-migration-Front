@@ -15,8 +15,6 @@ export const ADMIN_ROUTES: Routes = [
       { path: 'seguimiento', title: 'Seguimiento de evaluaciones · Panel UETS', loadComponent: () => import('./seguimiento/seguimiento-page').then((m) => m.SeguimientoPage) },
       { path: 'editor', title: 'Editor de solicitudes · Panel UETS', loadComponent: () => import('./editor/editor-page').then((m) => m.EditorPage) },
       { path: 'editor/:requestType', title: 'Editor · Panel UETS', loadComponent: () => import('./editor/editor-detalle-page').then((m) => m.EditorDetallePage) },
-      { path: 'activacion', title: 'Activación del sistema · Panel UETS', loadComponent: () => import('./activacion/activacion-page').then((m) => m.ActivacionPage) },
-      { path: 'plazos', title: 'Plazos académicos · Panel UETS', loadComponent: () => import('./plazos/plazos-page').then((m) => m.PlazosPage) },
       { path: 'padron', title: 'Padrón · Panel UETS', loadComponent: () => import('./padron/padron-page').then((m) => m.PadronPage) },
       { path: '**', redirectTo: '/admin/dashboard' },
     ],

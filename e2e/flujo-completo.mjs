@@ -51,6 +51,22 @@ async function api(ctx, method, path, data) {
 }
 
 const st = await newCtx('estudiante');
+
+/** Ingreso del SUPERADMIN por API y periodo de envío abierto (la única fecha que rige el envío). */
+async function saCtx() {
+  const c = await newCtx('superadmin-api');
+  await c.ctx.request.get(`${BASE}/api/auth/session`);
+  const r = await api(c.ctx, 'POST', '/auth/login', { username: SA_EMAIL, password: SA_PASS });
+  assert.ok(r.ok(), 'ingreso del SUPERADMIN por API');
+  return c;
+}
+const localIso = (n) => new Date(Date.now() + n * 86400000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+{
+  const c = await saCtx();
+  const r = await api(c.ctx, 'PUT', '/system/submission-window', { start: localIso(-1), end: localIso(30), trimestre: 'Primer trimestre' });
+  assert.ok(r.ok(), 'periodo de envío abierto para la prueba');
+  await c.ctx.close();
+}
 const shot = (p, n) => p.screenshot({ path: `${OUT}/${n}.png`, fullPage: true });
 let requestNumber = '';
 
@@ -149,7 +165,7 @@ await step('Formulario con identidad tomada del perfil y control de cupo', async
   await p.waitForFunction((d) => document.querySelector('#stDni')?.value === d, DNI);
   assert.equal(await p.locator('#stDni').isDisabled(), true, 'la cédula del estudiante no se edita en el formulario');
   assert.equal(await p.locator('#repName').inputValue(), 'Juan Carlos Perez Lopez');
-  await p.getByText(/Cupo de este aporte: 0 de 4/).waitFor();
+  await p.getByText(/Cupo de este periodo: 0 de 4/).waitFor();
   // Solo aparecen las materias de 5to de Básica (malla por curso); las de otros cursos no se ofrecen.
   await p.getByText('Se muestran solo las materias que cursas', { exact: false }).waitFor();
   assert.equal(await p.getByLabel('Mod. Programación Estructurada', { exact: true }).count(), 0, 'materia de otro curso');
@@ -325,17 +341,24 @@ await step('Panel docente (vista previa): aviso de novedades, seguimiento y noti
   await p.waitForURL('**/admin/dashboard');
 });
 
-await step('Activación del sistema: fuera de fechas no se puede enviar', async () => {
+await step('Periodo de envío (solo SUPERADMIN): fuera de fechas no se puede enviar', async () => {
+  // El ADMIN ya no ve "Activación del sistema" ni "Calendario académico" ni puede cambiar las fechas.
   const p = ad.page;
-  await p.getByRole('link', { name: 'Activación del sistema' }).click();
-  await p.getByRole('heading', { name: 'Activación del sistema' }).waitFor();
-  const d = (n) => new Date(Date.now() + n * 86400000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-  await p.getByLabel('Desde').fill(d(-10));
-  await p.getByLabel('Hasta').fill(d(-1));
-  await p.getByRole('button', { name: 'Guardar fechas' }).click();
-  await p.getByText('Cerrado', { exact: true }).waitFor();
-  await shot(p, '08-activacion');
+  assert.equal(await p.getByRole('link', { name: 'Activación del sistema' }).count(), 0);
+  assert.equal(await p.getByRole('link', { name: 'Calendario académico' }).count(), 0);
+  assert.equal((await api(ad.ctx, 'PUT', '/system/submission-window', { start: localIso(-10), end: localIso(-1), trimestre: 'Primer trimestre' })).status(), 403);
+  const c = await saCtx();
+  const sp = c.page;
   try {
+    await sp.goto(`${BASE}/superadmin/plazos`);
+    await sp.getByRole('heading', { name: 'Periodo de envío' }).waitFor();
+    await sp.getByLabel('Desde').fill(localIso(-10));
+    await sp.getByLabel('Hasta').fill(localIso(-1));
+    await sp.getByLabel('Trimestre').selectOption('Primer trimestre');
+    await sp.getByRole('button', { name: 'Guardar periodo' }).click();
+    await sp.locator('dialog.confirm').getByRole('button', { name: 'Guardar' }).click();
+    await sp.getByText('Cerrado', { exact: true }).waitFor();
+    await shot(sp, '08-periodo');
     await st.page.goto(`${BASE}/solicitud/formulario`);
     await st.page.getByRole('heading', { name: 'El envío de solicitudes no está disponible' }).waitFor();
     await st.page.getByText('El envío de solicitudes está cerrado').waitFor();
@@ -344,26 +367,10 @@ await step('Activación del sistema: fuera de fechas no se puede enviar', async 
     assert.equal(r.status(), 400);
     assert.equal((await r.json()).code, 'SUBMISSION_CLOSED');
   } finally {
-    await p.getByRole('button', { name: 'Quitar fechas' }).first().click();
-    await p.locator('dialog.confirm').getByRole('button', { name: 'Quitar fechas' }).click();
-    await p.getByText('Sin fechas', { exact: true }).waitFor();
+    const r = await api(c.ctx, 'PUT', '/system/submission-window', { start: localIso(-1), end: localIso(30), trimestre: 'Primer trimestre' });
+    assert.ok(r.ok());
+    await c.ctx.close();
   }
-});
-
-await step('Calendario: validación del servidor visible y creación', async () => {
-  const p = ad.page;
-  await p.getByRole('link', { name: 'Calendario académico' }).first().click();
-  await p.getByRole('button', { name: /Nuevo año lectivo/ }).click();
-  await p.getByLabel('Nombre del año').first().fill(`Prueba E2E ${stamp}`);
-  await p.getByLabel('Inicio').first().fill(`${y + 5}-12-01`);
-  await p.getByLabel('Fin').first().fill(`${y + 5}-01-01`);
-  await p.getByRole('button', { name: 'Guardar' }).first().click();
-  await p.getByText('la fecha de inicio no puede ser posterior a la de fin').waitFor();
-  await p.getByLabel('Inicio').first().fill(`${y + 5}-01-01`);
-  await p.getByLabel('Fin').first().fill(`${y + 5}-12-01`);
-  await p.getByRole('button', { name: 'Guardar' }).first().click();
-  await p.getByRole('button', { name: /Nuevo año lectivo/ }).waitFor();
-  await shot(p, '08-calendario');
 });
 
 await step('Padrón: importar Excel', async () => {

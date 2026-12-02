@@ -39,8 +39,8 @@ import { MailStatus, SaApi } from '../sa-api.service';
         <section class="section"><header><h2>Parámetros generales</h2></header>
           <form class="body stack" (submit)="$event.preventDefault(); saveParams()">
             <dl class="kv">
-              <dt>Periodo vigente</dt><dd>@if (x.activePeriod; as p) { {{ p.anio }} · {{ p.trimestre }} · {{ p.aporte }} } @else { Ninguno }
-                <a routerLink="/admin/plazos" class="small">Editar calendario</a></dd>
+              <dt>Periodo de envío</dt><dd>@if (x.activePeriod; as p) { {{ p.trimestre }} · {{ p.aporte }} } @else { Sin fechas definidas }
+                <a routerLink="/superadmin/plazos" class="small">Cambiar fechas</a></dd>
               <dt>Correo institucional</dt><dd>&#64;{{ x.emailDomain }}</dd>
               <dt>Zona horaria</dt><dd>{{ x.timezone }}</dd>
               <dt>Límites</dt><dd><a routerLink="/superadmin/plazos">Plazos y límites</a></dd>

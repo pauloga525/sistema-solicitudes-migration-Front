@@ -9,9 +9,7 @@ const BASE: NavGroup[] = [
     { to: '/admin/seguimiento', label: 'Seguimiento de evaluaciones', icon: 'fact_check' },
   ] },
   { label: 'Configuración del trámite', items: [
-    { to: '/admin/activacion', label: 'Activación del sistema', icon: 'event_available' },
     { to: '/admin/editor', label: 'Cursos y materias', icon: 'edit_note' },
-    { to: '/admin/plazos', label: 'Calendario académico', icon: 'calendar_month' },
     { to: '/admin/padron', label: 'Padrón de estudiantes', icon: 'groups' },
   ] },
 ];

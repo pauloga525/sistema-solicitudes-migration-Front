@@ -30,77 +30,57 @@ interface QuotaData { groups: QuotaGroup[]; aporte: { trimestre: string; aporte:
 
     @switch (tab()) {
       @case ('plazos') {
-        <div class="split">
-          <section class="section"><header><h2>Ventanas de envío</h2></header>
-            @if (deadlines(); as list) {
-              @if (list.length) {
-                <table class="dtable">
-                  <thead><tr><th>Periodo</th><th>Abre</th><th>Cierra</th><th>Estado</th><th></th></tr></thead>
-                  <tbody>
-                    @for (d of list; track d['id']) {
-                      <tr>
-                        <td>{{ d['periodLabel'] }}</td><td class="mono">{{ dt(d['opensAt']) }}</td><td class="mono">{{ dt(d['closesAt']) }}</td>
-                        <td><span class="tag" [class.ok]="d['state'] === 'abierto'" [class.bad]="d['state'] === 'cerrado'" [class.info]="d['state'] === 'por abrir'">{{ d['state'] }}</span></td>
-                        <td class="row-actions"><button type="button" class="btn btn-text btn-sm" (click)="toggle(d)">{{ d['isActive'] ? 'Desactivar' : 'Activar' }}</button></td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              } @else { <app-empty icon="event_available" title="Sin ventanas definidas" text="Mientras no definas una, rige solo el aporte activo del calendario (comportamiento original)." /> }
-            } @else { <app-skeleton-rows [cols]="4" /> }
-          </section>
-          <div class="col">
-            <section class="section"><header><h2>Definir ventana</h2></header>
-              <form class="body form-grid one" (submit)="$event.preventDefault(); saveDeadline()">
-                <label class="field"><span class="field-label">Periodo</span>
-                  <select class="select" name="pk" [(ngModel)]="dl.periodKey"><option value="">Todos los periodos</option>
-                    @for (p of periods(); track p.key) { <option [value]="p.key">{{ p.anio }} · {{ p.trimestre }} · {{ p.aporte }}{{ p.isCurrent ? ' (vigente)' : '' }}</option> }</select></label>
-                <label class="field"><span class="field-label">Abre</span><input class="input" type="datetime-local" name="o" [(ngModel)]="dl.opensAt" required /></label>
-                <label class="field"><span class="field-label">Cierra</span><input class="input" type="datetime-local" name="c" [(ngModel)]="dl.closesAt" required /></label>
-                <div class="form-actions"><button type="submit" class="btn btn-primary btn-sm" [disabled]="busy() || !dl.opensAt || !dl.closesAt">Guardar ventana</button></div>
-              </form>
-            </section>
-            <section class="section"><header><h2>Varios periodos a la vez</h2></header>
-              <form class="body form-grid one" (submit)="$event.preventDefault(); bulk()">
-                <p class="muted">Usa las fechas de cada aporte del calendario, de la hora de apertura a la de cierre.</p>
-                <div class="checks">
-                  @for (p of periods(); track p.key) {
-                    <label class="check"><input type="checkbox" [checked]="bulkKeys().includes(p.key)" (change)="toggleKey(p.key)" />{{ p.trimestre }} · {{ p.aporte }}</label>
-                  } @empty { <p class="muted">No hay aportes en el calendario. Créalos en <a routerLink="/admin/plazos">Plazos académicos</a>.</p> }
-                </div>
-                <div class="row"><label class="field"><span class="field-label">Hora de apertura</span><input class="input" type="time" name="oh" [(ngModel)]="openHour" /></label>
-                  <label class="field"><span class="field-label">Hora de cierre</span><input class="input" type="time" name="ch" [(ngModel)]="closeHour" /></label></div>
-                <div class="form-actions"><button type="submit" class="btn btn-outline btn-sm" [disabled]="busy() || !bulkKeys().length">Aplicar a {{ bulkKeys().length }} periodos</button></div>
-              </form>
-            </section>
-          </div>
-        </div>
+        <section class="section">
+          <header><h2>Periodo de envío</h2>
+            @if (win(); as w) {
+              <span class="end"><span class="tag" [class.ok]="w.state === 'abierto'" [class.bad]="w.state === 'cerrado' || w.state === 'sin_fechas'" [class.info]="w.state === 'proximo'">
+                {{ stateLabel[w.state] ?? w.state }}</span></span>
+            }</header>
+          <form class="body pform" (submit)="$event.preventDefault(); saveWindow()">
+            <p class="muted wide">Los estudiantes pueden enviar solicitudes solo entre estas fechas (hora de Ecuador). Fuera de ellas el formulario
+              se cierra con un aviso. El cupo por nivel y "una materia por periodo" se cuentan dentro de estas fechas: al definir un periodo nuevo,
+              el cupo de cada estudiante empieza de cero.</p>
+            <label class="field"><span class="field-label">Desde</span>
+              <input class="input" type="datetime-local" name="ws" [(ngModel)]="wf.start" required /></label>
+            <label class="field"><span class="field-label">Hasta</span>
+              <input class="input" type="datetime-local" name="we" [(ngModel)]="wf.end" required /></label>
+            <label class="field"><span class="field-label">Trimestre</span>
+              <select class="select" name="wt" [(ngModel)]="wf.trimestre">
+                <option value="">Elegir…</option>
+                @for (t of trimestres; track t) { <option [value]="t">{{ t }}</option> }
+              </select>
+              <span class="field-hint">Aparece en el comprobante: "evaluación de mejora del …".</span></label>
+            @if (win()?.message; as m) { <p class="alert alert-info wide"><span class="material-symbols-outlined" aria-hidden="true">info</span>{{ m }}</p> }
+            <div class="form-actions wide">
+              <button type="submit" class="btn btn-primary" [disabled]="busy() || !wf.start || !wf.end || !wf.trimestre">Guardar periodo</button></div>
+          </form>
+        </section>
       }
       @case ('limites') {
         <section class="section">
-          <header><h2>Cupo por nivel</h2>@if (quotas()?.aporte; as a) { <span class="end muted">Aporte vigente: {{ a.trimestre }} · {{ a.aporte }}</span> }</header>
+          <header><h2>Cupo por nivel</h2>@if (quotas()?.aporte; as a) { <span class="end muted">Periodo: {{ a.trimestre }} · {{ a.aporte }}</span> }</header>
           <div class="body qbody">
             <div class="qhelp">
-              <p><b>Materias por aporte:</b> cuántas materias puede pedir un estudiante en total durante el aporte.</p>
-              <p><b>Solicitudes por aporte:</b> cuántas veces puede enviar una solicitud (cada envío lleva una o varias materias). No puede ser mayor que las materias.</p>
+              <p><b>Materias por periodo:</b> cuántas materias puede pedir un estudiante en total durante el periodo de envío.</p>
+              <p><b>Solicitudes por periodo:</b> cuántas veces puede enviar una solicitud (cada envío lleva una o varias materias). No puede ser mayor que las materias.</p>
             </div>
             @if (quotas(); as q) {
               <form class="qgrid" (submit)="$event.preventDefault(); saveQuotas()">
                 @for (g of q.groups; track g.key) {
                   <fieldset class="qcard" [attr.aria-labelledby]="'qh-' + g.key">
                     <div class="qhead" [id]="'qh-' + g.key"><span class="qtitle">{{ g.label }}</span><span class="qrange">{{ g.range }}</span></div>
-                    <label class="field"><span class="field-label">Materias por aporte</span>
+                    <label class="field"><span class="field-label">Materias por periodo</span>
                       <input class="input tnum" type="number" min="1" max="20" [name]="'m-' + g.key" [(ngModel)]="qf[g.key].materias" /></label>
-                    <label class="field"><span class="field-label">Solicitudes por aporte</span>
+                    <label class="field"><span class="field-label">Solicitudes por periodo</span>
                       <input class="input tnum" type="number" min="1" max="20" [name]="'s-' + g.key" [(ngModel)]="qf[g.key].solicitudes"
                              [class.invalid]="qf[g.key].solicitudes > qf[g.key].materias" /></label>
                     @if (qf[g.key].solicitudes > qf[g.key].materias) { <p class="qerr">No puede ser mayor que las materias.</p> }
                     <p class="quso muted">
                       @if (q.aporte) {
-                        En este aporte: <b class="tnum">{{ g.uso.estudiantes }}</b> {{ g.uso.estudiantes === 1 ? 'estudiante envió' : 'estudiantes enviaron' }}
+                        En este periodo: <b class="tnum">{{ g.uso.estudiantes }}</b> {{ g.uso.estudiantes === 1 ? 'estudiante envió' : 'estudiantes enviaron' }}
                         · <b class="tnum">{{ g.uso.sinMaterias }}</b> ya usaron todas sus materias
                         · <b class="tnum">{{ g.uso.sinSolicitudes }}</b> todas sus solicitudes.
-                      } @else { No hay un aporte vigente. }
+                      } @else { No hay un periodo de envío definido. }
                       @if (g.materias !== g.default.materias || g.solicitudes !== g.default.solicitudes) { <br />Valor original: {{ g.default.materias }} materias y {{ g.default.solicitudes }} solicitudes. }
                     </p>
                   </fieldset>
@@ -182,10 +162,8 @@ interface QuotaData { groups: QuotaGroup[]; aporte: { trimestre: string; aporte:
                   <select class="select" name="sid" [(ngModel)]="ex.studentUserId">
                     @for (s of found(); track s['id']) { <option [value]="s['id']">{{ s['name'] || s['email'] }}</option> }</select></label>
               }
-              <label class="field"><span class="field-label">Periodo</span>
-                <select class="select" name="ep" [(ngModel)]="ex.periodKey"><option value="">El vigente</option>
-                  @for (p of periods(); track p.key) { <option [value]="p.key">{{ p.trimestre }} · {{ p.aporte }}</option> }</select></label>
-              <label class="field"><span class="field-label">Solicitudes adicionales</span><input class="input" type="number" min="1" max="20" name="extra" [(ngModel)]="ex.extra" /></label>
+              <p class="field-hint">Vale para el periodo de envío actual.</p>
+              <label class="field"><span class="field-label">Materias y solicitudes adicionales</span><input class="input" type="number" min="1" max="20" name="extra" [(ngModel)]="ex.extra" /></label>
               <label class="field"><span class="field-label">Motivo (queda en la auditoría)</span><textarea class="textarea" name="reason" rows="2" [(ngModel)]="ex.reason" maxlength="500"></textarea></label>
               <div class="form-actions"><button type="submit" class="btn btn-primary btn-sm" [disabled]="busy() || !ex.studentUserId || ex.reason.trim().length < 10">Otorgar excepción</button></div>
             </form>
@@ -195,6 +173,9 @@ interface QuotaData { groups: QuotaGroup[]; aporte: { trimestre: string; aporte:
     }
   `,
   styles: `
+    .pform { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
+    .pform .wide { grid-column: 1 / -1; } .pform p { margin: 0; } .pform .form-actions { display: flex; justify-content: flex-end; }
+    @media (max-width: 760px) { .pform { grid-template-columns: 1fr; } }
     .qbody { display: grid; gap: 14px; }
     .qhelp { display: grid; gap: 4px; padding: 10px 14px; border-radius: 10px; background: var(--surface-container-low); }
     .qhelp p { margin: 0; font: var(--body-md); }
@@ -222,7 +203,7 @@ export class LimitsPage {
   private readonly confirm = inject(ConfirmService);
   private readonly toast = inject(ToastService);
   readonly excepcion = input<string>();
-  readonly tabs = [{ k: 'plazos', label: 'Ventanas de envío' }, { k: 'limites', label: 'Cupo por nivel' }, { k: 'excepciones', label: 'Excepciones' }];
+  readonly tabs = [{ k: 'plazos', label: 'Periodo de envío' }, { k: 'limites', label: 'Cupo por nivel' }, { k: 'excepciones', label: 'Excepciones' }];
   readonly tab = signal('plazos');
   readonly periods = signal<Period[]>([]);
   readonly deadlines = signal<Dict[] | null>(null);
@@ -273,7 +254,28 @@ export class LimitsPage {
     });
   }
 
+  // ── periodo de envío (única fecha que rige el envío) ──
+  readonly win = signal<{ state: string; start: string | null; end: string | null; trimestre: string | null; message: string | null } | null>(null);
+  readonly trimestres = ['Primer trimestre', 'Segundo trimestre', 'Tercer trimestre'];
+  readonly stateLabel: Record<string, string> = { abierto: 'Abierto', cerrado: 'Cerrado', proximo: 'Todavía no abre', sin_fechas: 'Sin fechas: nadie puede enviar' };
+  wf = { start: '', end: '', trimestre: '' };
+  async loadWindow() {
+    try {
+      const w = await this.api.submissionWindow();
+      this.win.set(w);
+      this.wf = { start: w.start ?? '', end: w.end ?? '', trimestre: w.trimestre ?? '' };
+    } catch (e) { this.toast.error(apiMessage(e)); }
+  }
+  async saveWindow() {
+    const r = await this.confirm.ask({ title: 'Guardar periodo de envío', confirmLabel: 'Guardar', tone: 'primary',
+      risk: `Los estudiantes podrán enviar solicitudes desde ${this.wf.start.replace('T', ' ')} hasta ${this.wf.end.replace('T', ' ')} (${this.wf.trimestre}).` });
+    if (r === null) return;
+    const ok = await this.run(() => this.api.setSubmissionWindow({ start: this.wf.start, end: this.wf.end, trimestre: this.wf.trimestre }), 'Periodo guardado');
+    if (ok) await this.loadWindow();
+  }
+
   async reload() {
+    void this.loadWindow();
     const [d, l, e, q] = await Promise.allSettled([this.api.deadlines(), this.api.limits(), this.api.exceptions(), this.api.quotas()]);
     if (q.status === 'fulfilled') { this.quotas.set(q.value); this.resetQuotaForm(); }
     if (d.status === 'fulfilled') this.deadlines.set(d.value);
