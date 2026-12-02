@@ -1,3 +1,4 @@
+import { COURSE_LABELS_SHORT } from '../../../core/catalogs';
 import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -170,9 +171,72 @@ interface QuotaData { groups: QuotaGroup[]; aporte: { trimestre: string; aporte:
           </section>
         </div>
       }
+      @case ('permisos') {
+        <div class="split">
+          <section class="section"><header><h2>Estudiantes con permiso especial</h2></header>
+            <p class="body muted ptop">Pueden enviar solicitudes aunque el periodo de envío esté cerrado para los demás, hasta la fecha de su permiso.
+              Rigen las demás reglas (cupo por nivel y una materia por periodo).</p>
+            @if (passes(); as list) {
+              @if (list.length) {
+                <table class="dtable">
+                  <thead><tr><th>Estudiante</th><th>Hasta</th><th>Estado</th><th></th></tr></thead>
+                  <tbody>
+                    @for (x of list; track x.id) {
+                      <tr [class.off]="x.state !== 'vigente'">
+                        <td><a class="cell-link" [routerLink]="['/superadmin/estudiantes', x.studentUserId]">{{ x.studentName || x.email }}</a>
+                          <span class="sub">{{ x.course ? courseShort(x.course) + ' ' + (x.paralelo ?? '') + ' · ' : '' }}{{ x.reason }}</span></td>
+                        <td class="nowrap tnum">{{ x.until?.replace('T', ' ') }}</td>
+                        <td><span class="tag" [class.ok]="x.state === 'vigente'">{{ passLabel[x.state] }}</span></td>
+                        <td class="row-actions">@if (x.state === 'vigente') { <button type="button" class="btn btn-text btn-sm" (click)="revokePass(x)">Quitar</button> }</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              } @else { <app-empty icon="key" title="Nadie tiene permiso especial" text="Elige a los estudiantes que podrán enviar sin abrir el sistema para todos." /> }
+            } @else { <app-skeleton-rows [cols]="4" /> }
+          </section>
+          <section class="section"><header><h2>Dar permiso</h2></header>
+            <form class="body form-grid one" (submit)="$event.preventDefault(); grantPass()">
+              <label class="field"><span class="field-label">Buscar estudiante</span>
+                <div class="row"><input class="input" name="pq" [(ngModel)]="pq" placeholder="Nombre, correo o cédula" (keydown.enter)="$event.preventDefault(); findForPass()" />
+                  <button type="button" class="btn btn-outline btn-sm" (click)="findForPass()">Buscar</button></div></label>
+              @if (pFound().length) {
+                <div class="picks" role="group" aria-label="Resultados">
+                  @for (s of pFound(); track s['id']) {
+                    <label class="check"><input type="checkbox" [checked]="pSel().has($any(s['id']))" (change)="togglePick(s)" />
+                      {{ s['name'] || s['email'] }}@if (s['course']) { <span class="muted"> · {{ courseShort($any(s['course'])) }} {{ s['paralelo'] }}</span> }</label>
+                  }
+                </div>
+              }
+              @if (pSel().size) {
+                <div class="chosen">
+                  <span class="field-label">Seleccionados ({{ pSel().size }})</span>
+                  @for (s of pSelList(); track s.id) {
+                    <span class="chip">{{ s.name }}<button type="button" class="x" (click)="unpick(s.id)" [attr.aria-label]="'Quitar ' + s.name">×</button></span>
+                  }
+                </div>
+              }
+              <label class="field"><span class="field-label">Pueden enviar hasta</span>
+                <input class="input" type="datetime-local" name="pu" [(ngModel)]="pUntil" /></label>
+              <label class="field"><span class="field-label">Motivo (queda en la auditoría)</span>
+                <textarea class="textarea" name="pr" rows="2" [(ngModel)]="pReason" maxlength="500" placeholder="Ej.: estuvieron enfermos en el periodo de envío"></textarea></label>
+              <div class="form-actions"><button type="submit" class="btn btn-primary btn-sm"
+                [disabled]="busy() || !pSel().size || !pUntil || pReason.trim().length < 10">Dar permiso a {{ pSel().size }} {{ pSel().size === 1 ? 'estudiante' : 'estudiantes' }}</button></div>
+            </form>
+          </section>
+        </div>
+      }
     }
   `,
   styles: `
+    .ptop { padding-bottom: 0; margin: 0; }
+    form .row { display: flex; gap: 8px; } form .row .input { flex: 1 1 auto; min-width: 0; } form .row .btn { flex: 0 0 auto; }
+    .picks { display: grid; gap: 4px; max-height: 220px; overflow: auto; padding: 6px 8px; border: 1px solid var(--outline-variant); border-radius: 8px; }
+    .chosen { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .chosen .field-label { width: 100%; }
+    .chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 4px 4px 10px; border-radius: 999px; background: var(--surface-container-high); font: var(--label-md); }
+    .chip .x { border: 0; background: none; cursor: pointer; font-size: 16px; line-height: 1; padding: 0 6px; color: var(--on-surface-variant); }
+    tr.off td { color: var(--on-surface-variant); } .nowrap { white-space: nowrap; }
     .pform { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
     .pform .wide { grid-column: 1 / -1; } .pform p { margin: 0; } .pform .form-actions { display: flex; justify-content: flex-end; }
     @media (max-width: 760px) { .pform { grid-template-columns: 1fr; } }
@@ -203,7 +267,7 @@ export class LimitsPage {
   private readonly confirm = inject(ConfirmService);
   private readonly toast = inject(ToastService);
   readonly excepcion = input<string>();
-  readonly tabs = [{ k: 'plazos', label: 'Periodo de envío' }, { k: 'limites', label: 'Cupo por nivel' }, { k: 'excepciones', label: 'Excepciones' }];
+  readonly tabs = [{ k: 'plazos', label: 'Periodo de envío' }, { k: 'limites', label: 'Cupo por nivel' }, { k: 'excepciones', label: 'Excepciones' }, { k: 'permisos', label: 'Permisos especiales' }];
   readonly tab = signal('plazos');
   readonly periods = signal<Period[]>([]);
   readonly deadlines = signal<Dict[] | null>(null);
@@ -274,8 +338,52 @@ export class LimitsPage {
     if (ok) await this.loadWindow();
   }
 
+  // ── permisos especiales: solo ciertos estudiantes pueden enviar ──
+  readonly passes = signal<any[] | null>(null);
+  readonly passLabel: Record<string, string> = { vigente: 'Vigente', vencido: 'Vencido', revocado: 'Quitado' };
+  readonly pFound = signal<Dict[]>([]);
+  readonly pSel = signal<Map<string, string>>(new Map());
+  pq = ''; pUntil = ''; pReason = '';
+  pSelList() { return [...this.pSel()].map(([id, name]) => ({ id, name })); }
+  courseShort(c: string) { return COURSE_LABELS_SHORT[c] ?? c; }
+  async loadPasses() { try { this.passes.set(await this.api.submissionPasses()); } catch { this.passes.set([]); } }
+  async findForPass() {
+    if (!this.pq.trim()) return;
+    try {
+      const p = await this.api.students({ q: this.pq.trim(), pageSize: 20 });
+      this.pFound.set(p.rows);
+      if (!p.rows.length) this.toast.show('No encontramos estudiantes con ese dato', 'info');
+    } catch (e) { this.toast.error(apiMessage(e)); }
+  }
+  togglePick(s: Dict) {
+    const id = String(s['id']);
+    this.pSel.update((m) => { const n = new Map(m); if (n.has(id)) n.delete(id); else n.set(id, String(s['name'] || s['email'])); return n; });
+  }
+  unpick(id: string) { this.pSel.update((m) => { const n = new Map(m); n.delete(id); return n; }); }
+  async grantPass() {
+    const n = this.pSel().size;
+    const r = await this.confirm.ask({ title: 'Dar permiso especial', confirmLabel: 'Dar permiso', tone: 'primary',
+      risk: `${n} ${n === 1 ? 'estudiante podrá' : 'estudiantes podrán'} enviar solicitudes hasta ${this.pUntil.replace('T', ' ')}, aunque el periodo esté cerrado para los demás.` });
+    if (r === null) return;
+    this.busy.set(true);
+    try {
+      this.passes.set(await this.api.grantSubmissionPasses({ studentUserIds: [...this.pSel().keys()], until: this.pUntil, reason: this.pReason.trim() }));
+      this.toast.ok('Permiso otorgado');
+      this.pSel.set(new Map()); this.pFound.set([]); this.pq = ''; this.pReason = '';
+    } catch (e) { this.toast.error(apiMessage(e)); } finally { this.busy.set(false); }
+  }
+  async revokePass(x: any) {
+    const r = await this.confirm.ask({ title: 'Quitar permiso', confirmLabel: 'Quitar', tone: 'danger',
+      risk: `${x.studentName || x.email} ya no podrá enviar solicitudes mientras el periodo esté cerrado. Lo que ya envió no cambia.` });
+    if (r === null) return;
+    this.busy.set(true);
+    try { this.passes.set(await this.api.revokeSubmissionPass(x.id)); this.toast.ok('Permiso quitado'); }
+    catch (e) { this.toast.error(apiMessage(e)); } finally { this.busy.set(false); }
+  }
+
   async reload() {
     void this.loadWindow();
+    void this.loadPasses();
     const [d, l, e, q] = await Promise.allSettled([this.api.deadlines(), this.api.limits(), this.api.exceptions(), this.api.quotas()]);
     if (q.status === 'fulfilled') { this.quotas.set(q.value); this.resetQuotaForm(); }
     if (d.status === 'fulfilled') this.deadlines.set(d.value);

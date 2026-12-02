@@ -134,6 +134,9 @@ export class SaApi {
   bulkDeadlines(b: Dict) { return this.post<Dict[]>('/deadlines/bulk', b); }
   toggleDeadline(id: string) { return this.post<Dict[]>(`/deadlines/${id}/toggle`); }
   limits() { return this.get<Dict>('/limits'); }
+  submissionPasses() { return this.get<any[]>('/submission-passes'); }
+  grantSubmissionPasses(b: { studentUserIds: string[]; until: string; reason: string }) { return this.post<any[]>('/submission-passes', b); }
+  revokeSubmissionPass(id: string) { return this.post<any[]>(`/submission-passes/${id}/revoke`); }
   /** Periodo de envío: está fuera de /superadmin (lo lee también el formulario del estudiante). */
   submissionWindow() { return firstValueFrom(this.http.get<any>(`${API_URL}/system/submission-window`)); }
   setSubmissionWindow(b: { start: string; end: string; trimestre: string }) { return firstValueFrom(this.http.put<any>(`${API_URL}/system/submission-window`, b)); }
