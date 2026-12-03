@@ -165,7 +165,13 @@ export class SolicitudesPage {
     this.exporting.set(true);
     try {
       const f: RequestFilters = this.activeFilters();
-      downloadBlob(await this.api.exportRequestsXlsx(f), excelFileName(f));
+      const blob = await this.api.exportRequestsXlsx(f);
+      // Solo se guarda si de verdad es un Excel (un servidor desactualizado respondía datos JSON, y Excel no lo abría).
+      if (!blob.type.includes('spreadsheetml')) {
+        this.toast.error('El servidor no devolvió un archivo de Excel. Actualiza y reinicia el backend del sistema.');
+        return;
+      }
+      downloadBlob(blob, excelFileName(f));
     } catch (err) {
       // Aviso aparte: un fallo al exportar no debe ocultar la bandeja.
       this.toast.error(`No se pudo generar el Excel. ${getErrorMessage(err)}`);
