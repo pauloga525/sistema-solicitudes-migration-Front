@@ -25,16 +25,14 @@ export class AdminApiService {
     return firstValueFrom(this.http.get<Paginated<SolicitudRequest>>(`${API_URL}/requests`, { params }));
   }
 
-  /** Todas las coincidencias en UNA sola petición (para exportar). Antes se pedía página por página y una ráfaga
-   *  de peticiones podía cortarse en el servidor ("Error de conexión"). */
-  async getAllMatchingRequests(filters: RequestFilters): Promise<SolicitudRequest[]> {
+  /** Excel de la bandeja: el mismo archivo que el del SUPERADMIN, generado en el servidor en una sola petición. */
+  exportRequestsXlsx(filters: RequestFilters): Promise<Blob> {
     let params = new HttpParams();
     for (const key of ['status', 'course', 'paralelo', 'subject', 'search'] as const) {
       const v = filters[key];
       if (v !== undefined && v !== null && v !== '') params = params.set(key, String(v));
     }
-    const r = await firstValueFrom(this.http.get<{ data: SolicitudRequest[]; total: number }>(`${API_URL}/requests/export`, { params }));
-    return r.data;
+    return firstValueFrom(this.http.get(`${API_URL}/requests/export`, { params, responseType: 'blob' }));
   }
 
   getRequestById(id: string) {

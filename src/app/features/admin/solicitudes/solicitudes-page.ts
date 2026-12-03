@@ -7,8 +7,8 @@ import { COURSE_CODES, COURSE_LABELS_SHORT, ESTADO_LABELS, PARALELOS, REQUEST_ST
 import { Paginated, RequestFilters, SolicitudRequest } from '../../../core/models/models';
 import { AdminApiService } from '../../../core/services/admin-api.service';
 import { getErrorMessage } from '../../../core/utils/errors';
-import { exportSolicitudesToExcel } from '../../../core/utils/export-excel';
-import { printBlob } from '../../../core/utils/pdf';
+import { excelFileName } from '../../../core/utils/export-excel';
+import { downloadBlob, printBlob } from '../../../core/utils/pdf';
 import { AdminLayout } from '../shell/admin-layout';
 import { Pager } from '../../../shared/ui/pager';
 import { EmptyState, SkeletonRows } from '../../../shared/ui/states';
@@ -165,7 +165,7 @@ export class SolicitudesPage {
     this.exporting.set(true);
     try {
       const f: RequestFilters = this.activeFilters();
-      await exportSolicitudesToExcel(await this.api.getAllMatchingRequests(f), f);
+      downloadBlob(await this.api.exportRequestsXlsx(f), excelFileName(f));
     } catch (err) {
       // Aviso aparte: un fallo al exportar no debe ocultar la bandeja.
       this.toast.error(`No se pudo generar el Excel. ${getErrorMessage(err)}`);

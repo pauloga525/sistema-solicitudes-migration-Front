@@ -261,7 +261,7 @@ await step('Bandeja: franja de estados, filtros y exportación a Excel', async (
   await download.saveAs(`${OUT}/export.xlsx`);
   const { execFileSync } = await import('node:child_process');
   const info = JSON.parse(execFileSync('python3', ['-c', `import openpyxl,json,sys; wb=openpyxl.load_workbook(sys.argv[1]); ws=wb.active; print(json.dumps({'sheet': ws.title, 'rows': [list(r) for r in ws.iter_rows(values_only=True)]}))`, `${OUT}/export.xlsx`]).toString());
-  assert.equal(info.sheet, 'Inglés');
+  assert.equal(info.sheet, 'Solicitudes');  // mismo archivo que el del SUPERADMIN
   assert.ok(info.rows.some((r) => r[0] === requestNumber));
   await p.getByRole('searchbox').fill('no-existe-xyz');
   await p.getByText('No se encontraron solicitudes').waitFor({ timeout: 4000 });
