@@ -20,6 +20,9 @@ export interface MailStatus {
   config: { enabled: boolean; host: string | null; port: number; user: string | null; passwordSet: boolean; from: string | null;
     fromName: string; replyTo: string | null; mode: 'SSL' | 'STARTTLS' };
   counts: Record<string, number>;
+  queue?: { sentToday: number; dailyLimit: number; interval: number; pending: number; pausedUntil: string | null; pauseReason: string | null;
+    daysToFinish: number; byKind: { kind: string; label: string; status: string; n: number }[];
+    errors: { error: string | null; code: string | null; hint: string | null; n: number }[] };
 }
 export type RosterSummary = Record<string, number>;
 export interface RosterStatus { activos: number; confirmados: number; cuentasFuera: number;
@@ -171,6 +174,7 @@ export class SaApi {
   mailStatus() { return this.get<MailStatus>('/mail/status'); }
   mailTest(to: string) { return this.post<{ ok: boolean; error?: string; hint?: string }>('/mail/test', { to }); }
   mailRetry() { return this.post<{ retried: number }>('/mail/retry-failed', {}); }
+  mailDiscardTeacherNotices(days: number) { return this.post<{ discarded: number }>('/mail/discard-teacher-notices', { days }); }
   maintenance(enabled: boolean, message: string | null) { return this.put<Dict>('/settings/maintenance', { enabled, message }); }
   params(b: Dict) { return this.put<Dict>('/settings/params', b); }
 }
