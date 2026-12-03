@@ -243,7 +243,15 @@ await step('Bandeja: franja de estados, filtros y exportación a Excel', async (
   await p.getByRole('cell', { name: requestNumber }).waitFor();
   await p.getByRole('group', { name: /Solicitudes por estado/ }).waitFor();
   const excel = p.getByRole('button', { name: /Excel/ });
-  assert.equal(await excel.isDisabled(), true);
+  assert.equal(await excel.isDisabled(), false, 'sin filtros se puede exportar todo');
+  {
+    const total = Number((await api(ad.ctx, 'GET', '/requests?page=1&pageSize=1').then((r) => r.json())).total);
+    const [all] = await Promise.all([p.waitForEvent('download'), excel.click()]);
+    await all.saveAs(`${OUT}/export-todo.xlsx`);
+    const { execFileSync } = await import('node:child_process');
+    const n = Number(execFileSync('python3', ['-c', 'import openpyxl,sys; print(openpyxl.load_workbook(sys.argv[1]).active.max_row - 1)', `${OUT}/export-todo.xlsx`]).toString());
+    assert.equal(n, total, 'sin filtros el Excel trae todas las solicitudes');
+  }
   await p.getByLabel('Curso', { exact: true }).selectOption('5to');
   await p.getByLabel('Materia', { exact: true }).selectOption('Inglés');
   await p.getByRole('button', { name: 'Aplicar', exact: true }).click();

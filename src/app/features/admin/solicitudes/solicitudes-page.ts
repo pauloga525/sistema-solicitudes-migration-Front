@@ -80,13 +80,12 @@ export class SolicitudesPage {
   private debounce: ReturnType<typeof setTimeout> | undefined;
   private readonly denyDialog = viewChild.required<ElementRef<HTMLDialogElement>>('deny');
 
-  readonly canExport = computed(() => Boolean(this.activeFilters().course && this.activeFilters().subject));
+  /** Sin filtros se descargan todas las solicitudes (como en el panel del SUPERADMIN); con filtros, solo las que coinciden. */
+  readonly canExport = computed(() => true);
   readonly exportTitle = computed(() =>
-    !this.canExport()
-      ? 'Selecciona materia y curso, y presiona Aplicar, para poder descargar'
-      : this.result().total === 0
-        ? 'No hay solicitudes para exportar'
-        : `Exportar ${this.result().total} solicitud(es) a Excel`,
+    this.result().total === 0
+      ? 'No hay solicitudes para exportar'
+      : `Exportar ${this.result().total} solicitud(es) a Excel`,
   );
 
   constructor() {

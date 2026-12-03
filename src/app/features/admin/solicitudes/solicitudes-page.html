@@ -1,7 +1,7 @@
 <app-admin-layout title="Bandeja de solicitudes" lede="Evaluaciones de Mejora recibidas. Abrir una solicitud solo la muestra: apruébala o niégala con los botones."
                   [searchable]="true" [searchValue]="searchInput()" (searchChange)="onSearch($event)">
   <button layoutActions type="button" class="btn btn-primary" (click)="exportExcel()" [disabled]="!canExport() || result().total === 0 || exporting()"
-          [attr.title]="exportTitle()" [attr.aria-describedby]="canExport() ? null : 'export-hint'">
+          [attr.title]="exportTitle()" aria-describedby="export-hint">
     <span class="material-symbols-outlined" [class.spin]="exporting()" aria-hidden="true">{{ exporting() ? 'progress_activity' : 'download' }}</span>
     {{ exporting() ? 'Generando...' : 'Excel' }}
   </button>
@@ -42,7 +42,7 @@
       @if (hasFilters()) { <button type="button" class="btn btn-text btn-sm" (click)="clear()">Limpiar</button> }
       <button type="button" class="btn btn-outline btn-sm" (click)="apply()">Aplicar</button>
     </div>
-    @if (!canExport()) { <p class="fhint" id="export-hint"><span class="material-symbols-outlined" aria-hidden="true">info</span>Para exportar a Excel, aplica un curso y una materia.</p> }
+    <p class="fhint" id="export-hint"><span class="material-symbols-outlined" aria-hidden="true">info</span>Excel descarga las solicitudes de la lista: todas si no aplicas filtros, o solo las del curso, materia y estado aplicados.</p>
   </section>
 
   @if (error()) {
