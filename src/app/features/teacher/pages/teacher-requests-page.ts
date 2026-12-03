@@ -225,6 +225,7 @@ export class TeacherRequestsPage {
     programada: 'Fijas fecha y hora; se avisa al estudiante y a su representante.',
     evaluado: 'El estudiante ya rindió la evaluación de mejora.',
     no_asistio: 'El estudiante no se presentó en la fecha programada. Queda registrado para la administración.',
+    negada: 'La institución negó esta materia: no requiere evaluación.',
   };
 
   readonly track = signal<TrackStatus | ''>('');
@@ -310,7 +311,7 @@ export class TeacherRequestsPage {
   }
 
   closed(r: TeacherItem): boolean { return CLOSED_REQUEST.has(r.requestStatus); }
-  final(r: TeacherItem): boolean { return r.track === 'evaluado' || r.track === 'no_asistio'; }
+  final(r: TeacherItem): boolean { return r.track === 'evaluado' || r.track === 'no_asistio' || r.track === 'negada'; }
   short(c: string): string { return COURSE_LABELS_SHORT[c] ?? c; }
   long(c: string): string { return COURSE_LABELS_LONG[c] ?? c; }
   nextTrack(t: TrackStatus): TrackStatus { return t === 'por_atender' ? 'programada' : t === 'programada' ? 'evaluado' : t; }

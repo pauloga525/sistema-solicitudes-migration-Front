@@ -79,7 +79,9 @@ import { Evaluation, MeApi, MyRequest, StudentNotice } from './me-api.service';
                 @for (s of r.payload.subjects || []; track s) {
                   <li><span class="sname">{{ s }}</span>
                     @if (evalOf(r, s); as e) {
-                      @if (e.track === 'programada' && e.scheduledAt && r.status !== 'cancelado' && r.status !== 'rechazado') {
+                      @if (e.track === 'negada') {
+                        <span class="ev miss"><span class="material-symbols-outlined" aria-hidden="true">block</span>La institución negó esta materia@if (e.rejectionReason) { : {{ e.rejectionReason }} }</span>
+                      } @else if (e.track === 'programada' && e.scheduledAt && r.status !== 'cancelado' && r.status !== 'rechazado') {
                         <span class="ev"><span class="material-symbols-outlined" aria-hidden="true">event</span>{{ e.missedCount ? 'Evaluación reprogramada' : 'Evaluación' }}: <b>{{ when(e.scheduledAt) }}</b>@if (e.teacher) { · {{ e.teacher }} }</span>
                         @if (e.note) { <span class="evnote"><span class="material-symbols-outlined" aria-hidden="true">sticky_note_2</span>Indicaciones del docente: {{ e.note }}</span> }
                       } @else if (e.track === 'evaluado') {

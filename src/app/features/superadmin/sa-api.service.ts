@@ -102,6 +102,7 @@ export class SaApi {
   students(q: Dict) { return this.get<Page<Dict>>('/students', q); }
   student(id: string) { return this.get<Dict>(`/students/${id}`); }
   createStudent(b: Dict) { return this.post<{ id: string; created: boolean; completed: boolean }>('/students', b); }
+  rejectSubject(id: string, subject: string, reason: string) { return this.post<Dict>(`/requests/${id}/reject-subject`, { subject, reason }); }
   editStudentProfile(id: string, b: Dict) { return this.patch<Dict>(`/students/${id}/profile`, b); }
   unlockStudent(id: string, reason: string, scope: string) { return this.post<Dict>(`/students/${id}/unlock`, { reason, scope }); }
   lockStudent(id: string) { return this.post<Dict>(`/students/${id}/lock`); }

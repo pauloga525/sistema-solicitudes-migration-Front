@@ -7,10 +7,11 @@
  */
 
 /** Seguimiento del docente (independiente del estado administrativo de la solicitud). */
-export type TrackStatus = 'por_atender' | 'programada' | 'evaluado' | 'no_asistio';
+export type TrackStatus = 'por_atender' | 'programada' | 'evaluado' | 'no_asistio' | 'negada';
 export const TRACK_ORDER: TrackStatus[] = ['por_atender', 'programada', 'evaluado', 'no_asistio'];
 export const TRACK_LABELS: Record<TrackStatus, string> = {
   por_atender: 'Por atender', programada: 'Evaluación programada', evaluado: 'Evaluado', no_asistio: 'No se presentó',
+  negada: 'Negada por la institución',
 };
 
 /** Estados administrativos que ya no requieren evaluación. */
@@ -53,6 +54,8 @@ export interface TeacherItem {
   /** Fecha y hora de la evaluación (hora de Ecuador, "AAAA-MM-DDTHH:MM"), si está programada. */
   scheduledAt: string | null;
   note: string | null;
+  /** Motivo, si la institución negó esta materia. */
+  rejectionReason?: string | null;
   isNew: boolean;
 }
 

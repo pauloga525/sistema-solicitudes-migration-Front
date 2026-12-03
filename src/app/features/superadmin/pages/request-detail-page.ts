@@ -1,5 +1,5 @@
 import { EvalChips, EvalChip } from '../../../shared/ui/eval-chips';
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { COURSE_LABELS_LONG, humanize } from '../../../core/catalogs';
@@ -32,7 +32,18 @@ import { HistoryEvent, SaApi } from '../sa-api.service';
               <dt>Estudiante</dt><dd>{{ x.studentName }} · {{ x.studentDni }}</dd>
               <dt>Representante</dt><dd>{{ x.representativeName }} · {{ x.representativeDni }}</dd>
               <dt>Curso</dt><dd>{{ course(x.course) }} {{ x.paralelo }} · Campus {{ hum(x.campus) }}</dd>
-              <dt>Materias y evaluación</dt><dd><app-eval-chips [items]="evals()" [fallback]="x.subjects" /></dd>
+              <dt>Materias y evaluación</dt><dd><app-eval-chips [items]="evals()" [fallback]="x.subjects" />
+                @if (rejectable().length) {
+                  <div class="rejrow">
+                    @for (s of rejectable(); track s) {
+                      <button type="button" class="btn btn-text btn-sm danger" [disabled]="busy()" (click)="rejectSubject(x, s)">
+                        <span class="material-symbols-outlined" aria-hidden="true">block</span>Negar {{ s }}…</button>
+                    }
+                  </div>
+                }
+                @for (rs of rejectedSubjects(); track rs.subject) {
+                  <p class="rejnote"><b>{{ rs.subject }}</b> negada: {{ rs.reason }} <span class="muted">({{ rs.byName }} · {{ dt(rs.at) }})</span></p>
+                }</dd>
               @if (x.rejectionReason) { <dt>Motivo de negación</dt><dd>{{ x.rejectionReason }} <span class="muted">({{ x.rejectedBy }})</span></dd> }
               <dt>Origen</dt><dd>{{ x.legacy ? 'Formulario anterior al registro de estudiantes' : 'Cuenta de estudiante' }}
                 @if (x.studentUserId) { · <a [routerLink]="['/superadmin/estudiantes', x.studentUserId]">Ver ficha</a> }</dd>
@@ -93,6 +104,8 @@ import { HistoryEvent, SaApi } from '../sa-api.service';
     } @else if (!error()) { <app-skeleton-rows [rows]="8" [cols]="3" /> }
   `,
   styles: `
+    .rejrow { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+    .rejnote { margin: 6px 0 0; font-size: 0.8125rem; color: var(--error); }
     .back { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; font: var(--label-lg); width: fit-content; }
     .col { display: grid; gap: 16px; align-content: start; }
     .stack { display: grid; gap: 10px; }
@@ -113,6 +126,25 @@ export class RequestDetailPage {
   readonly r = signal<any>(null);
   readonly history = signal<HistoryEvent[]>([]);
   readonly evals = signal<EvalChip[]>([]);
+  readonly rejectedSubjects = signal<{ subject: string; reason: string; at: string; byName: string }[]>([]);
+  /** Materias que se pueden negar: la solicitud sigue abierta y la materia no está negada ni ya evaluada. */
+  readonly rejectable = computed(() => {
+    const x = this.r();
+    if (!x || x.requestType !== 'proceso_mejora' || ['rechazado', 'cancelado'].includes(x.status)) return [];
+    const done = new Map(this.evals().map((e) => [e.subject, e.track]));
+    return (x.subjects ?? []).filter((s: string) => !['negada', 'evaluado', 'no_asistio'].includes(done.get(s) ?? ''));
+  });
+  async rejectSubject(x: any, subject: string) {
+    const reason = await this.confirm.ask({
+      title: `Negar ${subject}`, confirmLabel: 'Negar materia', tone: 'danger', reasonMin: 10, reasonLabel: 'Motivo (lo recibe el estudiante y su representante)',
+      risk: `Se niega solo ${subject} de ${x.studentName}. Las demás materias siguen su curso. Se envía un correo al estudiante con copia a su representante con este motivo, y se avisa al docente. La materia deja de contar para su cupo.`,
+    });
+    if (reason === null) return;
+    this.busy.set(true);
+    try { this.apply(await this.api.rejectSubject(this.id(), subject, reason)); this.toast.ok(`${subject} negada: se avisó al estudiante y a su representante`); }
+    catch (e) { this.toast.error(apiMessage(e, 'No se pudo negar la materia.')); await this.load(); }
+    finally { this.busy.set(false); }
+  }
   readonly allowed = signal<string[]>([]);
   readonly staff = signal<{ id: string; name: string }[]>([]);
   readonly error = signal<string | null>(null);
@@ -134,6 +166,7 @@ export class RequestDetailPage {
     this.r.set(d.request);
     this.history.set(d.history);
     this.evals.set(d.evaluations ?? []);
+    this.rejectedSubjects.set(d.rejectedSubjects ?? []);
     this.allowed.set(d.allowedCorrections ?? []);
     this.assignee = d.request.assignedTo ?? '';
     this.due = toLocalInput(d.request.dueAt);

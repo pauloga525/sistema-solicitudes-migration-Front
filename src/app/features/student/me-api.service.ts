@@ -11,8 +11,8 @@ export interface RosterData {
 }
 export interface Rep { id: string; linkId: string; names: string; firstNames: string | null; lastNames: string | null; cedula: string; docType?: 'cedula' | 'pasaporte'; phone: string; email: string | null; relationship: string; isPrimary: boolean; }
 export interface Locks { student: boolean; representative: boolean; }
-export interface Evaluation { subject: string; track: 'por_atender' | 'programada' | 'evaluado' | 'no_asistio'; scheduledAt: string | null; teacher: string | null;
-  note?: string | null; missedCount?: number; }
+export interface Evaluation { subject: string; track: 'por_atender' | 'programada' | 'evaluado' | 'no_asistio' | 'negada'; scheduledAt: string | null; teacher: string | null;
+  note?: string | null; missedCount?: number; rejectionReason?: string | null; }
 export interface MyRequest { _id: string; requestNumber: string; status: string; course: string; paralelo: string; payload: { subjects?: string[] }; rejectionReason?: string; dueAt?: string | null; createdAt: string; evaluations?: Evaluation[]; }
 export interface StudentNotice { id: string; kind: string; title: string; body: string; createdAt: string; read: boolean; requestId: string | null; subject: string | null; }
 

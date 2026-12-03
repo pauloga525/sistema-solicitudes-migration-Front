@@ -64,6 +64,12 @@ import { fmtSchedule } from './teacher-format';
             <div class="body">
               @if (closed()) {
                 <p class="muted">La solicitud fue {{ x.requestStatus === 'cancelado' ? 'cancelada' : 'rechazada' }}: no requiere evaluación.</p>
+              } @else if (x.track === 'negada') {
+                <div class="result bad">
+                  <span class="material-symbols-outlined" aria-hidden="true">block</span>
+                  <div><strong>La institución negó esta materia</strong>
+                    <p>No requiere evaluación.@if (x.rejectionReason) { Motivo: {{ x.rejectionReason }} }</p></div>
+                </div>
               } @else if (final()) {
                 <div class="result" [class.bad]="x.track === 'no_asistio'">
                   <span class="material-symbols-outlined" aria-hidden="true">{{ x.track === 'evaluado' ? 'task_alt' : 'event_busy' }}</span>

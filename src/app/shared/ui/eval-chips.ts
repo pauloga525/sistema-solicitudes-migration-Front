@@ -29,6 +29,7 @@ const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', '
     .key.t-evaluado .sq { background: #1b7a43; }
     .key.t-no_asistio .sq { background: #a3402e; }
     .key.t-no_requiere .sq { background: #8a909c; }
+    .key.t-negada .sq { background: #b3261e; }
   `,
 })
 export class EvalChips {
