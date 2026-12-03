@@ -25,15 +25,16 @@ export class AdminApiService {
     return firstValueFrom(this.http.get<Paginated<SolicitudRequest>>(`${API_URL}/requests`, { params }));
   }
 
-  /** Todas las coincidencias (pagina internamente) — para exportar sin perder filas. */
+  /** Todas las coincidencias en UNA sola petición (para exportar). Antes se pedía página por página y una ráfaga
+   *  de peticiones podía cortarse en el servidor ("Error de conexión"). */
   async getAllMatchingRequests(filters: RequestFilters): Promise<SolicitudRequest[]> {
-    const first = await this.getRequests({ ...filters, page: 1, pageSize: MAX_PAGE_SIZE });
-    const all = [...first.data];
-    for (let page = 2; page <= first.totalPages; page++) {
-      const next = await this.getRequests({ ...filters, page, pageSize: MAX_PAGE_SIZE });
-      all.push(...next.data);
+    let params = new HttpParams();
+    for (const key of ['status', 'course', 'paralelo', 'subject', 'search'] as const) {
+      const v = filters[key];
+      if (v !== undefined && v !== null && v !== '') params = params.set(key, String(v));
     }
-    return all;
+    const r = await firstValueFrom(this.http.get<{ data: SolicitudRequest[]; total: number }>(`${API_URL}/requests/export`, { params }));
+    return r.data;
   }
 
   getRequestById(id: string) {

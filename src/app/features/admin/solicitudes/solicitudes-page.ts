@@ -13,6 +13,7 @@ import { AdminLayout } from '../shell/admin-layout';
 import { Pager } from '../../../shared/ui/pager';
 import { EmptyState, SkeletonRows } from '../../../shared/ui/states';
 import { STATUS_ORDER } from '../../../shared/ui/format';
+import { ToastService } from '../../../shared/ui/toast.service';
 
 interface Filters { status: string; course: string; paralelo: string; subject: string; search: string; }
 const EMPTY_FILTERS: Filters = { status: '', course: '', paralelo: '', subject: '', search: '' };
@@ -73,6 +74,7 @@ export class SolicitudesPage {
   readonly activeFilters = signal<Filters>({ ...EMPTY_FILTERS });
   readonly searchInput = signal('');
   readonly exporting = signal(false);
+  private readonly toast = inject(ToastService);
   readonly actionLoading = signal<string | null>(null);
   readonly printLoading = signal<string | null>(null);
   readonly denyTarget = signal<string | null>(null);
@@ -165,7 +167,8 @@ export class SolicitudesPage {
       const f: RequestFilters = this.activeFilters();
       await exportSolicitudesToExcel(await this.api.getAllMatchingRequests(f), f);
     } catch (err) {
-      this.error.set(getErrorMessage(err));
+      // Aviso aparte: un fallo al exportar no debe ocultar la bandeja.
+      this.toast.error(`No se pudo generar el Excel. ${getErrorMessage(err)}`);
     } finally {
       this.exporting.set(false);
     }
